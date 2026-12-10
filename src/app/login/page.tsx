@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useRouter,
-} from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import Navbar from "@/components/Navbar";
-
 import { useAuth } from "@/context/AuthContext";
-
-import { useSellerRequests } from "@/context/SellerRequestsContext";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,37 +12,9 @@ export default function LoginPage() {
     loginAsCustomer,
     loginAsSeller,
     loginAsAdmin,
-    loginApprovedSeller,
   } = useAuth();
 
-  const {
-    requests,
-  } = useSellerRequests();
-
   const handleCustomerLogin = () => {
-    const customerEmail =
-      "customer@test.com";
-
-    const approvedRequest =
-      requests.find(
-        (request) =>
-          request.email ===
-            customerEmail &&
-          request.status ===
-            "Approved"
-      );
-
-    if (approvedRequest) {
-      loginApprovedSeller(
-        approvedRequest.name,
-        approvedRequest.email
-      );
-
-      router.push("/seller");
-
-      return;
-    }
-
     loginAsCustomer();
 
     router.push("/");
@@ -80,28 +47,22 @@ export default function LoginPage() {
 
         <div className="mt-10 space-y-4">
           <button
-            onClick={
-              handleCustomerLogin
-            }
-            className="w-full border rounded-lg p-4"
+            onClick={handleCustomerLogin}
+            className="w-full border rounded-lg p-4 hover:bg-gray-50"
           >
             Login as Customer
           </button>
 
           <button
-            onClick={
-              handleSellerLogin
-            }
-            className="w-full border rounded-lg p-4"
+            onClick={handleSellerLogin}
+            className="w-full border rounded-lg p-4 hover:bg-gray-50"
           >
             Login as Seller
           </button>
 
           <button
-            onClick={
-              handleAdminLogin
-            }
-            className="w-full border rounded-lg p-4"
+            onClick={handleAdminLogin}
+            className="w-full border rounded-lg p-4 hover:bg-gray-50"
           >
             Login as Admin
           </button>

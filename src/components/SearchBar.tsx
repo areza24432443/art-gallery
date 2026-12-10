@@ -1,22 +1,25 @@
-"use client";
-
 type SearchBarProps = {
-  searchText: string;
-  onSearchChange: (value: string) => void;
+  searchTerm: string;
+
+  setSearchTerm: (
+    value: string
+  ) => void;
 };
 
 export default function SearchBar({
-  searchText,
-  onSearchChange,
+  searchTerm,
+  setSearchTerm,
 }: SearchBarProps) {
   return (
     <input
       type="text"
-      placeholder="Search artworks..."
-      value={searchText}
+      value={searchTerm}
       onChange={(event) =>
-        onSearchChange(event.target.value)
+        setSearchTerm(
+          event.target.value
+        )
       }
+      placeholder="Search products or artists..."
       className="w-full border rounded-lg px-4 py-3"
     />
   );

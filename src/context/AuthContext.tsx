@@ -83,7 +83,7 @@ export function AuthProvider({
 
   const loginAsCustomer = () => {
     setUser({
-      id: 1,
+      id: 2,
       name: "Test Customer",
       email: "customer@test.com",
       role: "customer",
@@ -92,7 +92,7 @@ export function AuthProvider({
 
   const loginAsSeller = () => {
     setUser({
-      id: 2,
+      id: 1,
       name: "Test Seller",
       email: "seller@test.com",
       role: "seller",
@@ -101,7 +101,7 @@ export function AuthProvider({
 
   const loginAsAdmin = () => {
     setUser({
-      id: 3,
+      id: 1,
       name: "Test Admin",
       email: "admin@test.com",
       role: "admin",

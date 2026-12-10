@@ -1,97 +1,168 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  useState,
+} from "react";
+
+import {
+  useRouter,
+} from "next/navigation";
 
 import Navbar from "@/components/Navbar";
 
-import { useCart } from "@/context/CartContext";
-import { useOrders } from "@/context/OrdersContext";
+import {
+  useCart,
+} from "@/context/CartContext";
+
+import {
+  useAuth,
+} from "@/context/AuthContext";
 
 export default function CheckoutPage() {
-  const router = useRouter();
+  const router =
+    useRouter();
 
   const {
     cartItems,
     clearCart,
   } = useCart();
 
-  const { addOrder } = useOrders();
+  const {
+    user,
+  } = useAuth();
 
-  const [customerName, setCustomerName] =
-    useState("");
+  const [
+    address,
+    setAddress,
+  ] = useState("");
 
-  const [address, setAddress] =
-    useState("");
+  const [
+    phone,
+    setPhone,
+  ] = useState("");
 
-  const [phone, setPhone] =
-    useState("");
+  const [
+    isSubmitting,
+    setIsSubmitting,
+  ] = useState(false);
 
-  const totalPrice = cartItems.reduce(
-    (total, item) =>
-      total +
-      item.price * item.quantity,
-    0
-  );
+  const [
+    error,
+    setError,
+  ] = useState("");
 
-  const handleSubmit = (
-    event: React.FormEvent<HTMLFormElement>
+  const totalPrice =
+    cartItems.reduce(
+      (total, item) =>
+        total +
+        item.price *
+          item.quantity,
+      0
+    );
+
+  const handleSubmit = async (
+    event:
+      React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (cartItems.length === 0) {
-      alert("Your cart is empty.");
+    if (!user) {
+      setError(
+        "Please login before placing an order."
+      );
+
       return;
     }
 
-    const newOrder = {
-      id: Date.now(),
+    if (
+      cartItems.length === 0
+    ) {
+      setError(
+        "Your cart is empty."
+      );
 
-      customer: customerName,
+      return;
+    }
 
-      address: address,
+    setIsSubmitting(true);
+    setError("");
 
-      phone: phone,
+    try {
+      const response =
+        await fetch(
+          "/api/orders",
+          {
+            method: "POST",
 
-      items: cartItems.map((item) => ({
-        productId: item.id,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-      })),
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
 
-      total: totalPrice,
+            body: JSON.stringify({
+              customerId:
+                user.id,
 
-      status: "Pending" as const,
+              address,
 
-      createdAt: new Date().toISOString(),
-    };
+              phone,
 
-    console.log(
-      "ORDER BEFORE ADD:",
-      newOrder
-    );
+              items:
+                cartItems.map(
+                  (item) => ({
+                    productId:
+                      item.id,
 
-    addOrder(newOrder);
+                    quantity:
+                      item.quantity,
+                  })
+                ),
+            }),
+          }
+        );
 
-    clearCart();
+      const data =
+        await response.json();
 
-    router.push("/checkout/success");
+      if (!response.ok) {
+        throw new Error(
+          data.message ||
+            "Failed to place order"
+        );
+      }
+
+      console.log(
+        "ORDER CREATED:",
+        data
+      );
+
+      clearCart();
+
+      router.push(
+        `/checkout/success?orderId=${data.id}`
+      );
+    } catch (error) {
+      console.error(error);
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not place order."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  if (cartItems.length === 0) {
+  if (!user) {
     return (
       <main>
         <Navbar />
 
-        <section className="max-w-4xl mx-auto px-6 py-12">
-          <h1 className="text-4xl font-bold">
-            Checkout
+        <section className="max-w-3xl mx-auto px-6 py-12">
+          <h1 className="text-3xl font-bold">
+            Please login first.
           </h1>
-
-          <p className="mt-8 text-gray-600">
-            Your cart is empty.
-          </p>
         </section>
       </main>
     );
@@ -101,119 +172,137 @@ export default function CheckoutPage() {
     <main>
       <Navbar />
 
-      <section className="max-w-5xl mx-auto px-6 py-12">
+      <section className="max-w-3xl mx-auto px-6 py-12">
         <h1 className="text-4xl font-bold">
           Checkout
         </h1>
 
-        <div className="grid md:grid-cols-2 gap-10 mt-10">
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-6"
-          >
-            <div>
-              <label className="block mb-2">
-                Full Name
-              </label>
+        <div className="mt-8 border rounded-xl p-6">
+          <h2 className="text-xl font-bold">
+            Customer
+          </h2>
 
-              <input
-                type="text"
-                value={customerName}
-                onChange={(event) =>
-                  setCustomerName(
-                    event.target.value
-                  )
-                }
-                className="w-full border rounded-lg px-4 py-3"
-                required
-              />
-            </div>
+          <p className="mt-3">
+            {user.name}
+          </p>
 
-            <div>
-              <label className="block mb-2">
-                Address
-              </label>
+          <p className="text-gray-500">
+            {user.email}
+          </p>
+        </div>
 
-              <textarea
-                value={address}
-                onChange={(event) =>
-                  setAddress(
-                    event.target.value
-                  )
-                }
-                className="w-full border rounded-lg px-4 py-3"
-                rows={4}
-                required
-              />
-            </div>
+        <form
+          onSubmit={handleSubmit}
+          className="mt-8 space-y-6"
+        >
+          <div>
+            <label className="block mb-2">
+              Address
+            </label>
 
-            <div>
-              <label className="block mb-2">
-                Phone
-              </label>
+            <textarea
+              value={address}
+              onChange={(event) =>
+                setAddress(
+                  event.target.value
+                )
+              }
+              rows={4}
+              required
+              className="border rounded-lg w-full px-4 py-3"
+            />
+          </div>
 
-              <input
-                type="text"
-                value={phone}
-                onChange={(event) =>
-                  setPhone(
-                    event.target.value
-                  )
-                }
-                className="w-full border rounded-lg px-4 py-3"
-                required
-              />
-            </div>
+          <div>
+            <label className="block mb-2">
+              Phone
+            </label>
 
-            <button
-              type="submit"
-              className="bg-black text-white px-6 py-3 rounded-lg"
-            >
-              Place Order
-            </button>
-          </form>
+            <input
+              value={phone}
+              onChange={(event) =>
+                setPhone(
+                  event.target.value
+                )
+              }
+              required
+              className="border rounded-lg w-full px-4 py-3"
+            />
+          </div>
 
           <div className="border rounded-xl p-6">
-            <h2 className="text-2xl font-bold">
+            <h2 className="text-xl font-bold">
               Order Summary
             </h2>
 
-            <div className="mt-6 space-y-5">
-              {cartItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex justify-between"
-                >
-                  <div>
-                    <p className="font-medium">
-                      {item.name}
-                    </p>
+            <div className="mt-5 space-y-4">
+              {cartItems.map(
+                (item) => (
+                  <div
+                    key={item.id}
+                    className="flex justify-between"
+                  >
+                    <div>
+                      <p>
+                        {item.name}
+                      </p>
 
-                    <p className="text-gray-500">
-                      Quantity: {item.quantity}
+                      <p className="text-sm text-gray-500">
+                        Quantity:{" "}
+                        {
+                          item.quantity
+                        }
+                      </p>
+                    </div>
+
+                    <p>
+                      $
+                      {item.price *
+                        item.quantity}
                     </p>
                   </div>
-
-                  <p>
-                    $
-                    {item.price *
-                      item.quantity}
-                  </p>
-                </div>
-              ))}
+                )
+              )}
             </div>
 
-            <div className="border-t mt-6 pt-6 flex justify-between">
-              <span className="font-bold">
-                Total
+            <div className="border-t mt-5 pt-5 flex justify-between font-bold text-xl">
+              <span>
+                Estimated Total
               </span>
 
-              <span className="font-bold">
+              <span>
                 ${totalPrice}
               </span>
             </div>
+
+            <p className="text-sm text-gray-500 mt-3">
+              Final total is
+              calculated using
+              current database
+              prices.
+            </p>
           </div>
-        </div>
+
+          {error && (
+            <p className="text-red-600">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={
+              isSubmitting ||
+              cartItems.length ===
+                0
+            }
+            className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
+          >
+            {isSubmitting
+              ? "Placing Order..."
+              : "Place Order"}
+          </button>
+        </form>
       </section>
     </main>
   );

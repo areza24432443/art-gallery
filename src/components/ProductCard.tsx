@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Product } from "@/types/product";
+
+import type { Product } from "@/types/product";
 
 type ProductCardProps = {
   product: Product;
@@ -10,34 +11,54 @@ export default function ProductCard({
   product,
 }: ProductCardProps) {
   return (
-    <Link href={`/products/${product.id}`}>
-      <div className="border rounded-xl overflow-hidden bg-white hover:shadow-lg transition">
-        <Image
-          src={product.image}
-          alt={product.name}
-          width={400}
-          height={300}
-          className="w-full h-64 object-cover"
-        />
+    <article className="border rounded-xl overflow-hidden">
+      <Link
+        href={`/products/${product.id}`}
+      >
+        <div className="relative h-72">
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            className="object-cover"
+          />
+        </div>
+      </Link>
 
-        <div className="p-4">
-          <p className="text-sm text-gray-500">
-            {product.category}
-          </p>
+      <div className="p-5">
+        <p className="text-sm text-gray-500">
+          {product.category}
+        </p>
 
-          <h3 className="text-xl font-semibold mt-1">
+        <Link
+          href={`/products/${product.id}`}
+        >
+          <h2 className="text-xl font-bold mt-2">
             {product.name}
-          </h3>
+          </h2>
+        </Link>
 
-          <p className="text-gray-600 mt-1">
-            by {product.artist}
-          </p>
+        <p className="text-gray-500 mt-2">
+          Seller: {product.artist}
+        </p>
 
-          <p className="font-bold text-lg mt-3">
+        <div className="flex justify-between items-center mt-5">
+          <p className="text-xl font-bold">
             ${product.price}
           </p>
+
+          <p className="text-sm text-gray-500">
+            Stock: {product.stock}
+          </p>
         </div>
+
+        <Link
+          href={`/products/${product.id}`}
+          className="inline-block mt-5 border px-4 py-2 rounded-lg"
+        >
+          View Details
+        </Link>
       </div>
-    </Link>
+    </article>
   );
 }

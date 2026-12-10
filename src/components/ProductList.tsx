@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import type { Product } from "@/types/product";
+import {
+  useState,
+} from "react";
+
 import ProductCard from "@/components/ProductCard";
-import CategoryFilter from "@/components/CategoryFilter";
 import SearchBar from "@/components/SearchBar";
+import CategoryFilter from "@/components/CategoryFilter";
+
+import type { Product } from "@/types/product";
 
 type ProductListProps = {
   products: Product[];
@@ -13,51 +17,76 @@ type ProductListProps = {
 export default function ProductList({
   products,
 }: ProductListProps) {
-  const [selectedCategory, setSelectedCategory] =
-    useState("All");
+  const [
+    selectedCategory,
+    setSelectedCategory,
+  ] = useState("All");
 
-  const [searchText, setSearchText] =
-    useState("");
+  const [
+    searchTerm,
+    setSearchTerm,
+  ] = useState("");
 
-  const filteredProducts = products.filter(
-    (product) => {
+  const filteredProducts =
+    products.filter((product) => {
       const matchesCategory =
         selectedCategory === "All" ||
-        product.category === selectedCategory;
+        product.category ===
+          selectedCategory;
 
       const matchesSearch =
         product.name
           .toLowerCase()
-          .includes(searchText.toLowerCase());
+          .includes(
+            searchTerm.toLowerCase()
+          ) ||
+        product.artist
+          .toLowerCase()
+          .includes(
+            searchTerm.toLowerCase()
+          );
 
-      return matchesCategory && matchesSearch;
-    }
-  );
+      return (
+        matchesCategory &&
+        matchesSearch
+      );
+    });
 
   return (
-    <>
-      <div className="mt-8">
-        <SearchBar
-          searchText={searchText}
-          onSearchChange={setSearchText}
-        />
-      </div>
+    <div className="mt-10">
+      <SearchBar
+        searchTerm={searchTerm}
+        setSearchTerm={
+          setSearchTerm
+        }
+      />
 
-      <div className="mt-6">
-        <CategoryFilter
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-        />
-      </div>
+      <CategoryFilter
+        selectedCategory={
+          selectedCategory
+        }
+        setSelectedCategory={
+          setSelectedCategory
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-10">
-        {filteredProducts.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-          />
-        ))}
-      </div>
-    </>
+      {filteredProducts.length ===
+      0 ? (
+        <p className="mt-10 text-gray-500">
+          No products found.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
+          {filteredProducts.map(
+            (product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+              />
+            )
+          )}
+        </div>
+      )}
+    </div>
   );
 }
