@@ -11,6 +11,7 @@ import WishlistButton from "@/components/WishlistButton";
 import { prisma } from "@/lib/prisma";
 
 import type { Product } from "@/types/product";
+export const instant = false;
 
 type ProductDetailsPageProps = {
   params: Promise<{

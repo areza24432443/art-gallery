@@ -1,32 +1,71 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import {
+  useEffect,
+} from "react";
+
+import {
+  useRouter,
+} from "next/navigation";
 
 import SellerSidebar from "@/components/seller/SellerSidebar";
-import { useAuth } from "@/context/AuthContext";
+
+import {
+  useAuth,
+} from "@/context/AuthContext";
 
 export default function SellerLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children:
+    React.ReactNode;
 }) {
-  const router = useRouter();
+  const router =
+    useRouter();
 
-  const { user } = useAuth();
+  const {
+    user,
+    isLoading,
+  } = useAuth();
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login");
+    if (isLoading) {
       return;
     }
 
-    if (user.role !== "seller") {
+    if (!user) {
+      router.push(
+        "/login"
+      );
+
+      return;
+    }
+
+    if (
+      user.role !==
+      "seller"
+    ) {
       router.push("/");
     }
-  }, [user, router]);
+  }, [
+    user,
+    isLoading,
+    router,
+  ]);
 
-  if (!user || user.role !== "seller") {
+  if (isLoading) {
+    return (
+      <div className="p-10">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (
+    !user ||
+    user.role !==
+      "seller"
+  ) {
     return (
       <div className="p-10">
         Checking access...

@@ -10,7 +10,24 @@ import {
   useRouter,
 } from "next/navigation";
 
-const SELLER_ID = 1;
+import {
+  useAuth,
+} from "@/context/AuthContext";
+
+type ProductData = {
+  id: number;
+  name: string;
+  price: number;
+  category: string;
+  image: string;
+  description: string;
+  stock: number;
+
+  seller: {
+    id: number;
+    name: string;
+  };
+};
 
 export default function EditProductPage() {
   const params =
@@ -18,6 +35,11 @@ export default function EditProductPage() {
 
   const router =
     useRouter();
+
+  const {
+    user,
+    isLoading: authLoading,
+  } = useAuth();
 
   const productId =
     Number(params.id);
@@ -58,30 +80,58 @@ export default function EditProductPage() {
     useState("");
 
   useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+
+    if (!user) {
+      setError(
+        "Please login first."
+      );
+
+      setIsLoading(false);
+
+      return;
+    }
+
     const loadProduct =
       async () => {
         try {
+          setIsLoading(true);
+          setError("");
+
           const response =
             await fetch(
-              `/api/products/${productId}`
+              `/api/products/${productId}`,
+              {
+                cache: "no-store",
+              }
             );
+
+          const data =
+            await response.json();
 
           if (!response.ok) {
             throw new Error(
-              "Product not found"
+              data.message ||
+                "Failed to load product"
             );
           }
 
           const product =
-            await response.json();
+            data as ProductData;
 
+          // فقط برای UX
+          // امنیت اصلی داخل API است
           if (
             product.seller.id !==
-            SELLER_ID
+            user.id
           ) {
             setError(
               "You do not have permission to edit this product."
             );
+
+            setIsLoading(false);
 
             return;
           }
@@ -114,10 +164,15 @@ export default function EditProductPage() {
             product.description
           );
         } catch (error) {
-          console.error(error);
+          console.error(
+            "LOAD PRODUCT ERROR:",
+            error
+          );
 
           setError(
-            "Could not load product."
+            error instanceof Error
+              ? error.message
+              : "Could not load product."
           );
         } finally {
           setIsLoading(false);
@@ -125,78 +180,105 @@ export default function EditProductPage() {
       };
 
     loadProduct();
-  }, [productId]);
+  }, [
+    user,
+    authLoading,
+    productId,
+  ]);
 
-  const handleSubmit = async (
-    event:
-      React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
+  const handleSubmit =
+    async (
+      event:
+        React.FormEvent<HTMLFormElement>
+    ) => {
+      event.preventDefault();
 
-    setIsSaving(true);
-    setError("");
-
-    try {
-      const response =
-        await fetch(
-          `/api/products/${productId}`,
-          {
-            method: "PUT",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body: JSON.stringify({
-              name,
-
-              price: Number(
-                price
-              ),
-
-              category,
-
-              stock: Number(
-                stock
-              ),
-
-              image,
-
-              description,
-
-              sellerId:
-                SELLER_ID,
-            }),
-          }
+      if (!user) {
+        setError(
+          "Please login first."
         );
 
-      if (!response.ok) {
-        throw new Error(
-          "Failed to update product"
-        );
+        return;
       }
 
-      router.push(
-        "/seller/products"
-      );
+      setIsSaving(true);
+      setError("");
 
-      router.refresh();
-    } catch (error) {
-      console.error(error);
+      try {
+        const response =
+          await fetch(
+            `/api/products/${productId}`,
+            {
+              method: "PUT",
 
-      setError(
-        "Could not update product."
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
 
-  if (isLoading) {
+              body:
+                JSON.stringify({
+                  name,
+
+                  price:
+                    Number(
+                      price
+                    ),
+
+                  category,
+
+                  stock:
+                    Number(
+                      stock
+                    ),
+
+                  image,
+
+                  description,
+                }),
+            }
+          );
+
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to update product"
+          );
+        }
+
+        router.push(
+          "/seller/products"
+        );
+
+        router.refresh();
+      } catch (error) {
+        console.error(
+          "UPDATE PRODUCT ERROR:",
+          error
+        );
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not update product."
+        );
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
+  if (
+    authLoading ||
+    isLoading
+  ) {
     return (
       <section className="p-10">
-        Loading product...
+        <p>
+          Loading product...
+        </p>
       </section>
     );
   }
@@ -207,6 +289,17 @@ export default function EditProductPage() {
         <h1 className="text-3xl font-bold">
           {error}
         </h1>
+
+        <button
+          onClick={() =>
+            router.push(
+              "/seller/products"
+            )
+          }
+          className="border px-4 py-2 rounded-lg mt-6"
+        >
+          Back to Products
+        </button>
       </section>
     );
   }
@@ -217,6 +310,11 @@ export default function EditProductPage() {
         Edit Product
       </h1>
 
+      <p className="text-gray-600 mt-2">
+        Update your product
+        information.
+      </p>
+
       {error && (
         <p className="text-red-600 mt-6">
           {error}
@@ -224,7 +322,9 @@ export default function EditProductPage() {
       )}
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={
+          handleSubmit
+        }
         className="max-w-2xl mt-10 space-y-6"
       >
         <div>
@@ -234,9 +334,12 @@ export default function EditProductPage() {
 
           <input
             value={name}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setName(
-                event.target.value
+                event.target
+                  .value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
@@ -251,10 +354,15 @@ export default function EditProductPage() {
 
           <input
             type="number"
+            step="0.01"
+            min="0"
             value={price}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setPrice(
-                event.target.value
+                event.target
+                  .value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
@@ -269,12 +377,16 @@ export default function EditProductPage() {
 
           <select
             value={category}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setCategory(
-                event.target.value
+                event.target
+                  .value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
+            required
           >
             <option value="Painting">
               Painting
@@ -301,10 +413,14 @@ export default function EditProductPage() {
 
           <input
             type="number"
+            min="0"
             value={stock}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setStock(
-                event.target.value
+                event.target
+                  .value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
@@ -319,12 +435,16 @@ export default function EditProductPage() {
 
           <input
             value={image}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setImage(
-                event.target.value
+                event.target
+                  .value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
+            placeholder="/products/painting-1.jpg"
             required
           />
         </div>
@@ -335,10 +455,15 @@ export default function EditProductPage() {
           </label>
 
           <textarea
-            value={description}
-            onChange={(event) =>
+            value={
+              description
+            }
+            onChange={(
+              event
+            ) =>
               setDescription(
-                event.target.value
+                event.target
+                  .value
               )
             }
             rows={5}
@@ -347,15 +472,29 @@ export default function EditProductPage() {
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
-        >
-          {isSaving
-            ? "Saving..."
-            : "Save Changes"}
-        </button>
+        <div className="flex gap-4">
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
+          >
+            {isSaving
+              ? "Saving..."
+              : "Save Changes"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                "/seller/products"
+              )
+            }
+            className="border px-6 py-3 rounded-lg"
+          >
+            Cancel
+          </button>
+        </div>
       </form>
     </section>
   );

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -5,194 +6,184 @@ import Link from "next/link";
 
 import { useAuth } from "@/context/AuthContext";
 
-type DashboardItem = {
+type SellerProduct = {
   id: number;
-  quantity: number;
+  name: string;
   price: number;
-  status:
-    | "PENDING"
-    | "PROCESSING"
-    | "SHIPPED"
-    | "DELIVERED";
+  category: string;
+  image: string;
+  description: string;
+  stock: number;
+  sellerId?: number;
 
-  product: {
+  seller?: {
     id: number;
     name: string;
-  };
+    email?: string;
+  } | null;
 };
 
-type DashboardOrder = {
-  id: number;
-  createdAt: string;
+export default function SellerProductsPage() {
+  const { user, isLoading: authLoading } = useAuth();
 
-  customer: {
-    name: string;
-  };
+  const [products, setProducts] =
+    useState<SellerProduct[]>([]);
 
-  items: DashboardItem[];
-};
+  const [isLoading, setIsLoading] =
+    useState(true);
 
-type StatCardProps = {
-  title: string;
-  value: string | number;
-};
-
-function StatCard({
-  title,
-  value,
-}: StatCardProps) {
-  return (
-    <div className="border rounded-xl p-6">
-      <p className="text-gray-500">
-        {title}
-      </p>
-
-      <p className="text-3xl font-bold mt-2">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-export default function SellerDashboardPage() {
-  const { user } = useAuth();
-
-  const [orders, setOrders] =
-    useState<DashboardOrder[]>([]);
-
-  const [
-    productCount,
-    setProductCount,
-  ] = useState(0);
-
-  const [
-    isLoading,
-    setIsLoading,
-  ] = useState(true);
-
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    if (authLoading) return;
+
     if (!user) {
+      setProducts([]);
+      setIsLoading(false);
       return;
     }
 
-    const loadDashboard =
-      async () => {
-        try {
-          setIsLoading(true);
-          setError("");
+    const loadProducts = async () => {
+      try {
+        setIsLoading(true);
+        setError("");
 
-          const [
-            ordersResponse,
-            productsResponse,
-          ] = await Promise.all([
-            fetch(
-              `/api/orders?sellerId=${user.id}`
-            ),
-
-            fetch(
-              `/api/products?sellerId=${user.id}`
-            ),
-          ]);
-
-          if (
-            !ordersResponse.ok ||
-            !productsResponse.ok
-          ) {
-            throw new Error(
-              "Failed to load dashboard"
-            );
+        const response = await fetch(
+          "/api/products?mine=true",
+          {
+            cache: "no-store",
           }
+        );
 
-          const ordersData =
-            await ordersResponse.json();
+        const data = await response.json();
 
-          const productsData =
-            await productsResponse.json();
-
-          setOrders(ordersData);
-
-          setProductCount(
-            productsData.length
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Failed to load products"
           );
-        } catch (error) {
-          console.error(
-            "DASHBOARD ERROR:",
-            error
-          );
-
-          setError(
-            "Could not load dashboard."
-          );
-        } finally {
-          setIsLoading(false);
         }
-      };
 
-    loadDashboard();
-  }, [user]);
+        if (!Array.isArray(data)) {
+          throw new Error(
+            "Products API did not return an array."
+          );
+        }
 
-  if (isLoading) {
+        setProducts(data);
+      } catch (error) {
+        console.error(
+          "LOAD SELLER PRODUCTS ERROR:",
+          error
+        );
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not load products."
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadProducts();
+  }, [user, authLoading]);
+
+  const handleDelete = async (id: number) => {
+    if (!user) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this product?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `/api/products/${id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      if (!response.ok) {
+        const data = await response
+          .json()
+          .catch(() => ({}));
+
+        throw new Error(
+          data.message || "Failed to delete product"
+        );
+      }
+
+      setProducts((currentProducts) =>
+        currentProducts.filter(
+          (product) => product.id !== id
+        )
+      );
+    } catch (error) {
+      console.error(
+        "DELETE PRODUCT ERROR:",
+        error
+      );
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Could not delete product."
+      );
+    }
+  };
+
+  if (authLoading || isLoading) {
     return (
       <section className="p-10">
-        Loading dashboard...
+        <p>Loading products...</p>
       </section>
     );
   }
 
-  const allItems =
-    orders.flatMap(
-      (order) => order.items
+  if (!user) {
+    return (
+      <section className="p-10">
+        <h1 className="text-3xl font-bold">
+          Please login first.
+        </h1>
+      </section>
     );
-
-  const totalSales =
-    allItems.reduce(
-      (total, item) =>
-        total +
-        item.price *
-          item.quantity,
-      0
-    );
-
-  const pendingItems =
-    allItems.filter(
-      (item) =>
-        item.status ===
-        "PENDING"
-    ).length;
-
-  const processingItems =
-    allItems.filter(
-      (item) =>
-        item.status ===
-        "PROCESSING"
-    ).length;
-
-  const shippedItems =
-    allItems.filter(
-      (item) =>
-        item.status ===
-        "SHIPPED"
-    ).length;
-
-  const deliveredItems =
-    allItems.filter(
-      (item) =>
-        item.status ===
-        "DELIVERED"
-    ).length;
+  }
 
   return (
     <section className="p-10">
-      <h1 className="text-4xl font-bold">
-        Seller Dashboard
-      </h1>
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-4xl font-bold">
+            Products
+          </h1>
 
-      <p className="text-gray-600 mt-2">
-        Welcome back,{" "}
-        {user?.name}
+          <p className="text-gray-600 mt-2">
+            Manage your store products.
+          </p>
+
+          <p className="text-sm text-gray-500 mt-2">
+            Logged in as: {user.name}
+          </p>
+
+          <p className="text-sm text-gray-500">
+            Seller ID: {user.id}
+          </p>
+        </div>
+
+        <Link
+          href="/seller/products/new"
+          className="bg-black text-white px-5 py-3 rounded-lg"
+        >
+          Add Product
+        </Link>
+      </div>
+
+      <p className="mt-8">
+        Total Products: {products.length}
       </p>
 
       {error && (
@@ -201,111 +192,66 @@ export default function SellerDashboardPage() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-10">
-        <StatCard
-          title="Products"
-          value={productCount}
-        />
+      {products.length === 0 ? (
+        <p className="text-gray-500 mt-10">
+          You have no products yet.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
+          {products.map((product) => (
+            <div
+              key={product.id}
+              className="border rounded-xl p-6"
+            >
+              <p className="text-sm text-gray-500">
+                {product.category}
+              </p>
 
-        <StatCard
-          title="Orders"
-          value={orders.length}
-        />
+              <h2 className="text-xl font-bold mt-2">
+                {product.name}
+              </h2>
 
-        <StatCard
-          title="Total Sales"
-          value={`$${totalSales}`}
-        />
+              <p className="mt-3">
+                ${product.price}
+              </p>
 
-        <StatCard
-          title="Pending Items"
-          value={pendingItems}
-        />
+              <p className="text-gray-500 mt-2">
+                Stock: {product.stock}
+              </p>
 
-        <StatCard
-          title="Processing"
-          value={processingItems}
-        />
+              <p className="text-sm text-gray-400 mt-2">
+                Product ID: {product.id}
+              </p>
 
-        <StatCard
-          title="Shipped"
-          value={shippedItems}
-        />
+              <p className="text-sm text-gray-400">
+                Seller ID:{" "}
+                {product.seller?.id ??
+                  product.sellerId ??
+                  "Unknown"}
+              </p>
 
-        <StatCard
-          title="Delivered"
-          value={deliveredItems}
-        />
-      </div>
+              <div className="flex gap-3 mt-6">
+                <Link
+                  href={`/seller/products/${product.id}/edit`}
+                  className="border px-4 py-2 rounded-lg"
+                >
+                  Edit
+                </Link>
 
-      <div className="mt-12 flex gap-4">
-        <Link
-          href="/seller/products"
-          className="border px-5 py-3 rounded-lg"
-        >
-          Manage Products
-        </Link>
-
-        <Link
-          href="/seller/orders"
-          className="border px-5 py-3 rounded-lg"
-        >
-          Manage Orders
-        </Link>
-      </div>
-
-      <div className="mt-12">
-        <h2 className="text-2xl font-bold">
-          Recent Orders
-        </h2>
-
-        {orders.length === 0 ? (
-          <p className="text-gray-500 mt-5">
-            No orders yet.
-          </p>
-        ) : (
-          <div className="mt-6 space-y-4">
-            {orders
-              .slice(0, 5)
-              .map(
-                (order) => (
-                  <Link
-                    key={
-                      order.id
-                    }
-                    href={`/seller/orders/${order.id}`}
-                    className="block border rounded-xl p-5"
-                  >
-                    <div className="flex justify-between">
-                      <div>
-                        <p className="font-bold">
-                          Order #
-                          {
-                            order.id
-                          }
-                        </p>
-
-                        <p className="text-gray-500 mt-1">
-                          {
-                            order
-                              .customer
-                              .name
-                          }
-                        </p>
-                      </div>
-
-                      <p>
-                        {new Date(
-                          order.createdAt
-                        ).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </Link>
-                )
-              )}
-          </div>
-        )}
-      </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDelete(product.id)
+                  }
+                  className="border px-4 py-2 rounded-lg text-red-600"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

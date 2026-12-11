@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 
 import type { Product } from "@/types/product";
 
+export const instant = false;
+
 export default async function ProductsPage() {
   const databaseProducts =
     await prisma.product.findMany({

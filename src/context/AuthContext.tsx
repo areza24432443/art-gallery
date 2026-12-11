@@ -7,12 +7,12 @@ import {
   useState,
 } from "react";
 
-export type UserRole =
+type UserRole =
   | "customer"
   | "seller"
   | "admin";
 
-export type User = {
+type User = {
   id: number;
   name: string;
   email: string;
@@ -22,116 +22,165 @@ export type User = {
 type AuthContextType = {
   user: User | null;
 
-  loginAsCustomer: () => void;
+  isLoading: boolean;
 
-  loginAsSeller: () => void;
-
-  loginAsAdmin: () => void;
-
-  loginApprovedSeller: (
-    name: string,
+  login: (
     email: string
-  ) => void;
+  ) => Promise<boolean>;
 
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
-const AuthContext = createContext<
-  AuthContextType | undefined
->(undefined);
+const AuthContext =
+  createContext<
+    AuthContextType | undefined
+  >(undefined);
+
+function normalizeRole(
+  role: string
+): UserRole {
+  return role.toLowerCase()  as UserRole;
+}
 
 export function AuthProvider({
   children,
 }: {
-  children: React.ReactNode;
+  children:
+    React.ReactNode;
 }) {
-  const [user, setUser] =
-    useState<User | null>(null);
+  const [
+    user,
+    setUser,
+  ] = useState<User | null>(
+    null
+  );
 
-  const [isLoaded, setIsLoaded] =
-    useState(false);
+  const [
+    isLoading,
+    setIsLoading,
+  ] = useState(true);
 
   useEffect(() => {
-    const savedUser =
-      localStorage.getItem("user");
+    const loadUser =
+      async () => {
+        try {
+          const response =
+            await fetch(
+              "/api/auth/me",
+              {
+                cache:
+                  "no-store",
+              }
+            );
 
-    if (savedUser) {
-      setUser(
-        JSON.parse(savedUser)
-      );
-    }
+          const data =
+            await response.json();
 
-    setIsLoaded(true);
+          if (data.user) {
+            setUser({
+              id:
+                data.user.id,
+
+              name:
+                data.user.name,
+
+              email:
+                data.user.email,
+
+              role:
+                normalizeRole(
+                  data.user.role
+                ),
+            });
+          } else {
+            setUser(null);
+          }
+        } catch (error) {
+          console.error(
+            "LOAD USER ERROR:",
+            error
+          );
+
+          setUser(null);
+        } finally {
+          setIsLoading(
+            false
+          );
+        }
+      };
+
+    loadUser();
   }, []);
 
-  useEffect(() => {
-    if (!isLoaded) {
-      return;
-    }
-
-    if (user) {
-      localStorage.setItem(
-        "user",
-        JSON.stringify(user)
-      );
-    } else {
-      localStorage.removeItem(
-        "user"
-      );
-    }
-  }, [user, isLoaded]);
-
-  const loginAsCustomer = () => {
-    setUser({
-      id: 2,
-      name: "Test Customer",
-      email: "customer@test.com",
-      role: "customer",
-    });
-  };
-
-  const loginAsSeller = () => {
-    setUser({
-      id: 1,
-      name: "Test Seller",
-      email: "seller@test.com",
-      role: "seller",
-    });
-  };
-
-  const loginAsAdmin = () => {
-    setUser({
-      id: 1,
-      name: "Test Admin",
-      email: "admin@test.com",
-      role: "admin",
-    });
-  };
-
-  const loginApprovedSeller = (
-    name: string,
+  const login = async (
     email: string
   ) => {
-    setUser({
-      id: Date.now(),
-      name,
-      email,
-      role: "seller",
-    });
+    try {
+      const response =
+        await fetch(
+          "/api/auth/login",
+          {
+            method: "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                email,
+              }),
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        return false;
+      }
+
+      setUser({
+        id: data.id,
+        name: data.name,
+        email: data.email,
+
+        role:
+          normalizeRole(
+            data.role
+          ),
+      });
+
+      return true;
+    } catch (error) {
+      console.error(
+        "LOGIN ERROR:",
+        error
+      );
+
+      return false;
+    }
   };
 
-  const logout = () => {
-    setUser(null);
-  };
+  const logout =
+    async () => {
+      await fetch(
+        "/api/auth/logout",
+        {
+          method: "POST",
+        }
+      );
+
+      setUser(null);
+    };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        loginAsCustomer,
-        loginAsSeller,
-        loginAsAdmin,
-        loginApprovedSeller,
+        isLoading,
+        login,
         logout,
       }}
     >
@@ -142,7 +191,9 @@ export function AuthProvider({
 
 export function useAuth() {
   const context =
-    useContext(AuthContext);
+    useContext(
+      AuthContext
+    );
 
   if (!context) {
     throw new Error(

@@ -7,6 +7,12 @@ import {
 
 import Link from "next/link";
 
+import {
+  useAuth,
+} from "@/context/AuthContext";
+
+import SellerProductCard from "@/components/seller/SellerProductCard";
+
 type SellerProduct = {
   id: number;
   name: string;
@@ -19,62 +25,95 @@ type SellerProduct = {
   seller: {
     id: number;
     name: string;
+    email?: string;
   };
 };
 
-const SELLER_ID = 1;
-
 export default function SellerProductsPage() {
+  const {
+    user,
+    isLoading: authLoading,
+  } = useAuth();
+
   const [
     products,
     setProducts,
-  ] = useState<SellerProduct[]>([]);
+  ] = useState<
+    SellerProduct[]
+  >([]);
 
   const [
     isLoading,
     setIsLoading,
   ] = useState(true);
 
-  const [error, setError] =
-    useState("");
-
-  const loadProducts =
-    async () => {
-      try {
-        setIsLoading(true);
-
-        const response =
-          await fetch(
-            `/api/products?sellerId=${SELLER_ID}`
-          );
-
-        if (!response.ok) {
-          throw new Error(
-            "Failed to load products"
-          );
-        }
-
-        const data =
-          await response.json();
-
-        setProducts(data);
-      } catch (error) {
-        console.error(error);
-
-        setError(
-          "Could not load products."
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const [
+    error,
+    setError,
+  ] = useState("");
 
   useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+
+    if (!user) {
+      setProducts([]);
+      setIsLoading(false);
+      return;
+    }
+
+    const loadProducts =
+      async () => {
+        try {
+          setIsLoading(true);
+          setError("");
+
+          const response =
+            await fetch(
+              "/api/products?mine=true",
+              {
+                cache: "no-store",
+              }
+            );
+
+          const data =
+            await response.json();
+
+          if (!response.ok) {
+            throw new Error(
+              data.message ||
+                "Failed to load products"
+            );
+          }
+
+          setProducts(data);
+        } catch (error) {
+          console.error(
+            "LOAD SELLER PRODUCTS ERROR:",
+            error
+          );
+
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not load products."
+          );
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
     loadProducts();
-  }, []);
+  }, [
+    user,
+    authLoading,
+  ]);
 
   const handleDelete =
-    async (id: number) => {
+    async (
+      id: number
+    ) => {
       const confirmed =
         window.confirm(
           "Are you sure you want to delete this product?"
@@ -87,15 +126,19 @@ export default function SellerProductsPage() {
       try {
         const response =
           await fetch(
-            `/api/products/${id}?sellerId=${SELLER_ID}`,
+            `/api/products/${id}`,
             {
               method: "DELETE",
             }
           );
 
+        const data =
+          await response.json();
+
         if (!response.ok) {
           throw new Error(
-            "Failed to delete product"
+            data.message ||
+              "Failed to delete product"
           );
         }
 
@@ -109,15 +152,23 @@ export default function SellerProductsPage() {
             )
         );
       } catch (error) {
-        console.error(error);
+        console.error(
+          "DELETE PRODUCT ERROR:",
+          error
+        );
 
         alert(
-          "Could not delete product."
+          error instanceof Error
+            ? error.message
+            : "Could not delete product."
         );
       }
     };
 
-  if (isLoading) {
+  if (
+    authLoading ||
+    isLoading
+  ) {
     return (
       <section className="p-10">
         <p>
@@ -126,6 +177,18 @@ export default function SellerProductsPage() {
       </section>
     );
   }
+
+  if (!user) {
+    return (
+      <section className="p-10">
+        <h1 className="text-3xl font-bold">
+          Please login first.
+        </h1>
+      </section>
+    );
+  }
+
+   console.log("PRODUCTS:", products);
 
   return (
     <section className="p-10">
@@ -136,7 +199,13 @@ export default function SellerProductsPage() {
           </h1>
 
           <p className="text-gray-600 mt-2">
-            Manage your store products.
+            Manage your store
+            products.
+          </p>
+
+          <p className="text-sm text-gray-500 mt-2">
+            Logged in as:{" "}
+            {user.name}
           </p>
         </div>
 
@@ -165,53 +234,13 @@ export default function SellerProductsPage() {
         </p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
-          {products.map(
-            (product) => (
-              <div
-                key={product.id}
-                className="border rounded-xl p-6"
-              >
-                <p className="text-sm text-gray-500">
-                  {
-                    product.category
-                  }
-                </p>
-
-                <h2 className="text-xl font-bold mt-2">
-                  {product.name}
-                </h2>
-
-                <p className="mt-3">
-                  ${product.price}
-                </p>
-
-                <p className="text-gray-500 mt-2">
-                  Stock:{" "}
-                  {product.stock}
-                </p>
-
-                <div className="flex gap-3 mt-6">
-                  <Link
-                    href={`/seller/products/${product.id}/edit`}
-                    className="border px-4 py-2 rounded-lg"
-                  >
-                    Edit
-                  </Link>
-
-                  <button
-                    onClick={() =>
-                      handleDelete(
-                        product.id
-                      )
-                    }
-                    className="border px-4 py-2 rounded-lg text-red-600"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            )
-          )}
+          {products.map((product) => (
+  <SellerProductCard
+    key={product.id}
+    product={product}
+    onDelete={handleDelete}
+  />
+))}
         </div>
       )}
     </section>

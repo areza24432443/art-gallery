@@ -1,35 +1,66 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import {
+  useState,
+} from "react";
+
+import {
+  useRouter,
+} from "next/navigation";
 
 import Navbar from "@/components/Navbar";
-import { useAuth } from "@/context/AuthContext";
+
+import {
+  useAuth,
+} from "@/context/AuthContext";
 
 export default function LoginPage() {
-  const router = useRouter();
+  const router =
+    useRouter();
 
   const {
-    loginAsCustomer,
-    loginAsSeller,
-    loginAsAdmin,
+    login,
   } = useAuth();
 
-  const handleCustomerLogin = () => {
-    loginAsCustomer();
+  const [
+    email,
+    setEmail,
+  ] = useState("");
+
+  const [
+    error,
+    setError,
+  ] = useState("");
+
+  const [
+    isLoading,
+    setIsLoading,
+  ] = useState(false);
+
+  const handleSubmit = async (
+    event:
+      React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    setIsLoading(true);
+    setError("");
+
+    const success =
+      await login(email);
+
+    if (!success) {
+      setError(
+        "User not found."
+      );
+
+      setIsLoading(false);
+
+      return;
+    }
 
     router.push("/");
-  };
-
-  const handleSellerLogin = () => {
-    loginAsSeller();
-
-    router.push("/seller");
-  };
-
-  const handleAdminLogin = () => {
-    loginAsAdmin();
-
-    router.push("/admin");
+    router.refresh();
   };
 
   return (
@@ -42,30 +73,77 @@ export default function LoginPage() {
         </h1>
 
         <p className="text-gray-600 mt-3">
-          Choose a test account.
+          Enter the email of a
+          test account.
         </p>
 
-        <div className="mt-10 space-y-4">
-          <button
-            onClick={handleCustomerLogin}
-            className="w-full border rounded-lg p-4 hover:bg-gray-50"
-          >
-            Login as Customer
-          </button>
+        <form
+          onSubmit={
+            handleSubmit
+          }
+          className="mt-10 space-y-5"
+        >
+          <div>
+            <label className="block mb-2">
+              Email
+            </label>
+
+            <input
+              type="email"
+              value={email}
+              onChange={(
+                event
+              ) =>
+                setEmail(
+                  event.target
+                    .value
+                )
+              }
+              placeholder="seller@test.com"
+              className="border rounded-lg w-full px-4 py-3"
+              required
+            />
+          </div>
+
+          {error && (
+            <p className="text-red-600">
+              {error}
+            </p>
+          )}
 
           <button
-            onClick={handleSellerLogin}
-            className="w-full border rounded-lg p-4 hover:bg-gray-50"
+            type="submit"
+            disabled={
+              isLoading
+            }
+            className="w-full bg-black text-white rounded-lg p-4 disabled:opacity-50"
           >
-            Login as Seller
+            {isLoading
+              ? "Logging in..."
+              : "Login"}
           </button>
+        </form>
 
-          <button
-            onClick={handleAdminLogin}
-            className="w-full border rounded-lg p-4 hover:bg-gray-50"
-          >
-            Login as Admin
-          </button>
+        <div className="border-t mt-10 pt-6 text-sm text-gray-500 space-y-2">
+          <p>
+            Test Customer:
+            customer@test.com
+          </p>
+
+          <p>
+            Seller 1:
+            seller@test.com
+          </p>
+
+          <p>
+            Seller 2:
+            seller2@test.com
+          </p>
+
+          <p>
+            Admin:
+            admin@test.com
+          </p>
         </div>
       </section>
     </main>

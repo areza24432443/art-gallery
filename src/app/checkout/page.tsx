@@ -99,25 +99,21 @@ export default function CheckoutPage() {
                 "application/json",
             },
 
-            body: JSON.stringify({
-              customerId:
-                user.id,
+           body: JSON.stringify({
+  address,
 
-              address,
+  phone,
 
-              phone,
+  items: cartItems.map(
+    (item) => ({
+      productId:
+        item.id,
 
-              items:
-                cartItems.map(
-                  (item) => ({
-                    productId:
-                      item.id,
-
-                    quantity:
-                      item.quantity,
-                  })
-                ),
-            }),
+      quantity:
+        item.quantity,
+    })
+  ),
+}),
           }
         );
 

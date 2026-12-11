@@ -75,7 +75,14 @@ export default function AddProductPage() {
               // TEMPORARY
               // این عدد باید ID
               // Seller داخل Database باشد
-              sellerId: 1,
+             body: JSON.stringify({
+  name,
+  price: Number(price),
+  category,
+  image,
+  description,
+  stock: Number(stock),
+}),
             }),
           }
         );

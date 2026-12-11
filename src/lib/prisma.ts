@@ -1,8 +1,8 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-
 import { PrismaClient } from "../../generated/prisma/client";
 
 const connectionString =
+  process.env.DATABASE_URL_POOLED ??
   process.env.DATABASE_URL;
 
 if (!connectionString) {
@@ -11,13 +11,16 @@ if (!connectionString) {
   );
 }
 
-const adapter = new PrismaPg({
-  connectionString,
-});
+const adapter =
+  new PrismaPg({
+    connectionString,
+  });
 
 const globalForPrisma =
   globalThis as unknown as {
-    prisma: PrismaClient | undefined;
+    prisma:
+      | PrismaClient
+      | undefined;
   };
 
 export const prisma =

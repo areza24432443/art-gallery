@@ -1,63 +1,64 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 
-import type { Product } from "@/types/product";
-import { useProducts } from "@/context/ProductsContext";
+type SellerProduct = {
+  id: number;
+  name: string;
+  price: number;
+  category: string;
+  image: string;
+  description: string;
+  stock: number;
+};
 
 type SellerProductCardProps = {
-  product: Product;
+  product: SellerProduct;
+
+  onDelete: (
+    id: number
+  ) => void;
 };
 
 export default function SellerProductCard({
   product,
+  onDelete,
 }: SellerProductCardProps) {
-  const { removeProduct } = useProducts();
-
   return (
-    <div className="border rounded-xl p-4 flex gap-5">
-      <Image
-        src={product.image}
-        alt={product.name}
-        width={120}
-        height={120}
-        className="rounded-lg object-cover"
-      />
-
-      <div className="flex-1">
-        <h2 className="text-xl font-semibold">
-          {product.name}
-        </h2>
-
-        <p className="text-gray-500">
-          {product.artist}
-        </p>
-
-        <p className="text-gray-500 mt-1">
+    <div className="border rounded-xl p-5">
+      <div className="space-y-2">
+        <p className="text-sm text-gray-500">
           {product.category}
         </p>
 
-        <p className="mt-2">
+        <h2 className="text-xl font-bold">
+          {product.name}
+        </h2>
+
+        <p>
           ${product.price}
         </p>
 
-        <p className="mt-1">
+        <p className="text-gray-500">
           Stock: {product.stock}
+        </p>
+
+        <p className="text-sm text-gray-400">
+          Product ID: {product.id}
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex gap-3 mt-6">
         <Link
           href={`/seller/products/${product.id}/edit`}
-          className="border px-4 py-2 rounded-lg text-center"
+          className="border px-4 py-2 rounded-lg"
         >
           Edit
         </Link>
 
         <button
           onClick={() =>
-            removeProduct(product.id)
+            onDelete(product.id)
           }
           className="border px-4 py-2 rounded-lg text-red-600"
         >

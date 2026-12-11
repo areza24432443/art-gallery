@@ -89,8 +89,11 @@ export default function SellerOrdersPage() {
 
           const response =
             await fetch(
-              `/api/orders?sellerId=${user.id}`
-            );
+  "/api/orders",
+  {
+    cache: "no-store",
+  }
+)
 
           if (!response.ok) {
             throw new Error(

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
 
 type RouteProps = {
   params: Promise<{
@@ -13,29 +14,30 @@ export async function GET(
   { params }: RouteProps
 ) {
   try {
-    const { id } = await params;
+    const session =
+      await getSession();
 
-    const { searchParams } =
-      new URL(request.url);
-
-    const sellerId =
-      Number(
-        searchParams.get(
-          "sellerId"
-        )
-      );
-
-    if (!sellerId) {
+    if (
+      !session ||
+      session.role !==
+        "SELLER"
+    ) {
       return NextResponse.json(
         {
           message:
-            "Seller ID is required",
+            "Unauthorized",
         },
         {
-          status: 400,
+          status: 401,
         }
       );
     }
+
+    const { id } =
+      await params;
+
+    const sellerId =
+      session.id;
 
     const order =
       await prisma.order.findFirst({

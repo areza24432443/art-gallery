@@ -1,58 +1,47 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
 
 type OrderItemInput = {
   productId: number;
   quantity: number;
 };
 
-export async function GET(
-  request: Request
-) {
+export async function GET() {
   try {
-    const { searchParams } =
-      new URL(
-        request.url
-      );
+    const session =
+      await getSession();
 
-    const sellerId =
-      searchParams.get(
-        "sellerId"
-      );
-
-    if (!sellerId) {
-      const orders =
-        await prisma.order.findMany({
-          include: {
-            customer: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-
-            items: {
-              include: {
-                product: true,
-              },
-            },
-          },
-
-          orderBy: {
-            createdAt:
-              "desc",
-          },
-        });
-
+    if (!session) {
       return NextResponse.json(
-        orders
+        {
+          message:
+            "Unauthorized",
+        },
+        {
+          status: 401,
+        }
       );
     }
 
-    const sellerNumber =
-      Number(sellerId);
+    if (
+      session.role !==
+      "SELLER"
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Seller access required",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    const sellerId =
+      session.id;
 
     const orders =
       await prisma.order.findMany({
@@ -61,7 +50,7 @@ export async function GET(
             some: {
               product: {
                 sellerId:
-                  sellerNumber,
+                  sellerId,
               },
             },
           },
@@ -80,12 +69,19 @@ export async function GET(
             where: {
               product: {
                 sellerId:
-                  sellerNumber,
+                  sellerId,
               },
             },
 
             include: {
-              product: true,
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  image: true,
+                  sellerId: true,
+                },
+              },
             },
           },
         },
@@ -120,23 +116,57 @@ export async function POST(
   request: Request
 ) {
   try {
-    const body = await request.json();
+    const session =
+      await getSession();
 
-    const customerId = Number(
-      body.customerId
-    );
+    if (!session) {
+      return NextResponse.json(
+        {
+          message:
+            "Please login first",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
 
-    const address = body.address;
-    const phone = body.phone;
+    if (
+      session.role !==
+      "CUSTOMER"
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Only customers can place orders",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
 
-    const items: OrderItemInput[] =
+    const body =
+      await request.json();
+
+    const address =
+      String(
+        body.address ?? ""
+      ).trim();
+
+    const phone =
+      String(
+        body.phone ?? ""
+      ).trim();
+
+    const items:
+      OrderItemInput[] =
       body.items;
 
     if (
-      !customerId ||
       !address ||
       !phone ||
-      !items ||
+      !Array.isArray(items) ||
       items.length === 0
     ) {
       return NextResponse.json(
@@ -150,26 +180,70 @@ export async function POST(
       );
     }
 
-    const productIds =
-      items.map(
+    const normalizedItems =
+      items.map((item) => ({
+        productId:
+          Number(
+            item.productId
+          ),
+
+        quantity:
+          Number(
+            item.quantity
+          ),
+      }));
+
+    const invalidItem =
+      normalizedItems.some(
         (item) =>
-          Number(item.productId)
+          !Number.isInteger(
+            item.productId
+          ) ||
+          item.productId <= 0 ||
+          !Number.isInteger(
+            item.quantity
+          ) ||
+          item.quantity <= 0
       );
 
-    // قیمت واقعی محصولات را
-    // از Database می‌گیریم
+    if (invalidItem) {
+      return NextResponse.json(
+        {
+          message:
+            "Invalid product or quantity",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const productIds =
+      normalizedItems.map(
+        (item) =>
+          item.productId
+      );
+
+    const uniqueProductIds =
+      [
+        ...new Set(
+          productIds
+        ),
+      ];
+
     const products =
       await prisma.product.findMany({
         where: {
           id: {
-            in: productIds,
+            in:
+              uniqueProductIds,
           },
         },
       });
 
     if (
       products.length !==
-      productIds.length
+      uniqueProductIds.length
     ) {
       return NextResponse.json(
         {
@@ -183,40 +257,54 @@ export async function POST(
     }
 
     const orderItems =
-      items.map((item) => {
-        const product =
-          products.find(
-            (product) =>
-              product.id ===
-              Number(
+      normalizedItems.map(
+        (item) => {
+          const product =
+            products.find(
+              (product) =>
+                product.id ===
                 item.productId
-              )
-          );
+            );
 
-        if (!product) {
-          throw new Error(
-            "Product not found"
-          );
+          if (!product) {
+            throw new Error(
+              "Product not found"
+            );
+          }
+
+          if (
+            item.quantity >
+            product.stock
+          ) {
+            throw new Error(
+              `Not enough stock for ${product.name}`
+            );
+          }
+
+          return {
+            productId:
+              product.id,
+
+            quantity:
+              item.quantity,
+
+            // قیمت واقعی
+            // فقط از Database
+            price:
+              product.price,
+
+            status:
+              "PENDING" as const,
+          };
         }
-
-        return {
-          productId:
-            product.id,
-
-          quantity:
-            Number(
-              item.quantity
-            ),
-
-          // قیمت از DB
-          price:
-            product.price,
-        };
-      });
+      );
 
     const total =
       orderItems.reduce(
-        (sum, item) =>
+        (
+          sum,
+          item
+        ) =>
           sum +
           item.price *
             item.quantity,
@@ -224,46 +312,91 @@ export async function POST(
       );
 
     const order =
-      await prisma.order.create({
-        data: {
-          customerId,
-          address,
-          phone,
-          total,
-          status:
-            "PENDING",
+      await prisma.$transaction(
+        async (tx) => {
+          const createdOrder =
+            await tx.order.create({
+              data: {
+                customerId:
+                  session.id,
 
-          items: {
-            create:
-              orderItems,
-          },
-        },
+                address,
 
-        include: {
-          customer: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
+                phone,
 
-          items: {
-            include: {
-              product: {
-                include: {
-                  seller: {
-                    select: {
-                      id: true,
-                      name: true,
+                total,
+
+                status:
+                  "PENDING",
+
+                items: {
+                  create:
+                    orderItems,
+                },
+              },
+
+              include: {
+                customer: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                  },
+                },
+
+                items: {
+                  include: {
+                    product: {
+                      include: {
+                        seller: {
+                          select: {
+                            id: true,
+                            name: true,
+                          },
+                        },
+                      },
                     },
                   },
                 },
               },
-            },
-          },
-        },
-      });
+            });
+
+          for (
+            const item
+            of orderItems
+          ) {
+           const stockUpdate =
+  await tx.product.updateMany({
+    where: {
+      id:
+        item.productId,
+
+      stock: {
+        gte:
+          item.quantity,
+      },
+    },
+
+    data: {
+      stock: {
+        decrement:
+          item.quantity,
+      },
+    },
+  });
+
+if (
+  stockUpdate.count !== 1
+) {
+  throw new Error(
+    "Product is out of stock or does not have enough quantity."
+  );
+}
+          }
+
+          return createdOrder;
+        }
+      );
 
     return NextResponse.json(
       order,
@@ -280,7 +413,9 @@ export async function POST(
     return NextResponse.json(
       {
         message:
-          "Failed to create order",
+          error instanceof Error
+            ? error.message
+            : "Failed to create order",
       },
       {
         status: 500,

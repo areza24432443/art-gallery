@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
 
 type RouteProps = {
   params: Promise<{
@@ -20,24 +21,46 @@ export async function PATCH(
   { params }: RouteProps
 ) {
   try {
-    const { id } = await params;
-
-    const body = await request.json();
-
-    const itemId = Number(id);
-    const sellerId = Number(body.sellerId);
-    const status = body.status;
-
-    console.log("ITEM ID:", itemId);
-    console.log("SELLER ID:", sellerId);
-    console.log("STATUS:", status);
+    const session =
+      await getSession();
 
     if (
-      !validStatuses.includes(status)
+      !session ||
+      session.role !==
+        "SELLER"
     ) {
       return NextResponse.json(
         {
-          message: "Invalid status",
+          message:
+            "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    const { id } =
+      await params;
+
+    const body =
+      await request.json();
+
+    const itemId =
+      Number(id);
+
+    const status =
+      body.status;
+
+    if (
+      !validStatuses.includes(
+        status
+      )
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Invalid status",
         },
         {
           status: 400,
@@ -51,25 +74,17 @@ export async function PATCH(
           id: itemId,
 
           product: {
-            sellerId: sellerId,
+            sellerId:
+              session.id,
           },
         },
-
-        include: {
-          product: true,
-        },
       });
-
-    console.log(
-      "EXISTING ITEM:",
-      existingItem
-    );
 
     if (!existingItem) {
       return NextResponse.json(
         {
           message:
-            "Order item not found or seller does not own this product.",
+            "Order item not found or access denied",
         },
         {
           status: 404,
@@ -84,32 +99,25 @@ export async function PATCH(
         },
 
         data: {
-          status: status,
+          status,
         },
       });
-
-    console.log(
-      "UPDATED ITEM:",
-      updatedItem
-    );
 
     return NextResponse.json(
       updatedItem
     );
   } catch (error) {
     console.error(
-      "FULL PATCH ERROR:",
+      "UPDATE STATUS ERROR:",
       error
     );
 
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unknown server error";
-
     return NextResponse.json(
       {
-        message,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to update status",
       },
       {
         status: 500,

@@ -92,8 +92,11 @@ export default function OrderDetailsPage() {
 
           const response =
             await fetch(
-              `/api/orders/${orderId}?sellerId=${user.id}`
-            );
+  `/api/orders/${orderId}`,
+  {
+    cache: "no-store",
+  }
+)
 
           const data =
             await response.json();
@@ -150,8 +153,7 @@ export default function OrderDetailsPage() {
 
               body:
                 JSON.stringify({
-                  sellerId:
-                    user.id,
+                  
 
                   status,
                 }),
