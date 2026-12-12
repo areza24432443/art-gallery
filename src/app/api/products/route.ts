@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 
-import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+
+import {
+  getAllProducts,
+  getSellerProducts,
+  createProduct,
+} from "@/services/product.service";
+
+import {
+  validateProduct,
+} from "@/validations/product.schema";
 
 export async function GET(
   request: Request
@@ -13,8 +22,6 @@ export async function GET(
     const mine =
       searchParams.get("mine");
 
-    // Seller dashboard:
-    // فقط محصولات Seller لاگین‌شده
     if (mine === "true") {
       const session =
         await getSession();
@@ -22,8 +29,7 @@ export async function GET(
       if (!session) {
         return NextResponse.json(
           {
-            message:
-              "Unauthorized",
+            message: "Unauthorized",
           },
           {
             status: 401,
@@ -31,14 +37,10 @@ export async function GET(
         );
       }
 
-      if (
-        session.role !==
-        "SELLER"
-      ) {
+      if (session.role !== "SELLER") {
         return NextResponse.json(
           {
-            message:
-              "Seller access required",
+            message: "Seller access required",
           },
           {
             status: 403,
@@ -47,54 +49,18 @@ export async function GET(
       }
 
       const products =
-        await prisma.product.findMany({
-          where: {
-            sellerId:
-              session.id,
-          },
+        await getSellerProducts(
+          session.id
+        );
 
-          include: {
-            seller: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-
-          orderBy: {
-            createdAt: "desc",
-          },
-        });
-
-      return NextResponse.json(
-        products
-      );
+      return NextResponse.json(products);
     }
 
-    // Public marketplace:
-    // همه محصولات
     const products =
-      await prisma.product.findMany({
-        include: {
-          seller: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
+      await getAllProducts();
 
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
+    return NextResponse.json(products);
 
-    return NextResponse.json(
-      products
-    );
   } catch (error) {
     console.error(
       "GET PRODUCTS ERROR:",
@@ -103,8 +69,7 @@ export async function GET(
 
     return NextResponse.json(
       {
-        message:
-          "Failed to load products",
+        message: "Failed to load products",
       },
       {
         status: 500,
@@ -123,8 +88,7 @@ export async function POST(
     if (!session) {
       return NextResponse.json(
         {
-          message:
-            "Unauthorized",
+          message: "Unauthorized",
         },
         {
           status: 401,
@@ -132,14 +96,10 @@ export async function POST(
       );
     }
 
-    if (
-      session.role !==
-      "SELLER"
-    ) {
+    if (session.role !== "SELLER") {
       return NextResponse.json(
         {
-          message:
-            "Seller access required",
+          message: "Seller access required",
         },
         {
           status: 403,
@@ -147,98 +107,30 @@ export async function POST(
       );
     }
 
-    const body =
-      await request.json();
+    const body: unknown =
+      await request.json().catch(
+        () => null
+      );
 
-      const name =
-  String(
-    body.name ?? ""
-  ).trim();
+    const validation =
+      validateProduct(body);
 
-const category =
-  String(
-    body.category ?? ""
-  ).trim();
-
-const image =
-  String(
-    body.image ?? ""
-  ).trim();
-
-const description =
-  String(
-    body.description ?? ""
-  ).trim();
-
-const price =
-  Number(
-    body.price
-  );
-
-const stock =
-  Number(
-    body.stock
-  );
-  if (
-  !name ||
-  !category ||
-  !image ||
-  !description
-) {
-  return NextResponse.json(
-    {
-      message:
-        "All product fields are required",
-    },
-    {
-      status: 400,
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          message: validation.message,
+        },
+        {
+          status: 400,
+        }
+      );
     }
-  );
-}
-if (
-  !Number.isFinite(price) ||
-  price <= 0
-) {
-  return NextResponse.json(
-    {
-      message:
-        "Price must be greater than 0",
-    },
-    {
-      status: 400,
-    }
-  );
-}
-if (
-  !Number.isInteger(stock) ||
-  stock < 0
-) {
-  return NextResponse.json(
-    {
-      message:
-        "Stock must be 0 or greater",
-    },
-    {
-      status: 400,
-    }
-  );
-}
-
 
     const product =
-  await prisma.product.create({
-    data: {
-      name,
-      price,
-      category,
-      image,
-      description,
-      stock,
-
-      sellerId:
+      await createProduct(
         session.id,
-    },
-  });
+        validation.data
+      );
 
     return NextResponse.json(
       product,
@@ -246,6 +138,7 @@ if (
         status: 201,
       }
     );
+
   } catch (error) {
     console.error(
       "CREATE PRODUCT ERROR:",
@@ -254,8 +147,7 @@ if (
 
     return NextResponse.json(
       {
-        message:
-          "Failed to create product",
+        message: "Failed to create product",
       },
       {
         status: 500,

@@ -1,13 +1,43 @@
 import { NextResponse } from "next/server";
 
-import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+
+import {
+  getProductById,
+  findOwnedProduct,
+  updateProduct,
+  deleteProduct,
+} from "@/services/product.service";
+
+import {
+  validateProduct,
+} from "@/validations/product.schema";
 
 type RouteProps = {
   params: Promise<{
     id: string;
   }>;
 };
+
+function isValidProductId(id: number) {
+  return (
+    Number.isInteger(id) &&
+    id > 0 &&
+    id <= 2147483647
+  );
+}
+
+function hasErrorCode(
+  error: unknown,
+  code: string
+): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === code
+  );
+}
 
 export async function GET(
   request: Request,
@@ -18,51 +48,25 @@ export async function GET(
 
     const productId = Number(id);
 
-    if (
-      !Number.isInteger(productId) ||
-      productId <= 0
-    ) {
+    if (!isValidProductId(productId)) {
       return NextResponse.json(
-        {
-          message: "Invalid product ID",
-        },
-        {
-          status: 400,
-        }
+        { message: "Invalid product ID" },
+        { status: 400 }
       );
     }
 
     const product =
-      await prisma.product.findUnique({
-        where: {
-          id: productId,
-        },
-
-        include: {
-          seller: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
-      });
+      await getProductById(productId);
 
     if (!product) {
       return NextResponse.json(
-        {
-          message: "Product not found",
-        },
-        {
-          status: 404,
-        }
+        { message: "Product not found" },
+        { status: 404 }
       );
     }
 
-    return NextResponse.json(
-      product
-    );
+    return NextResponse.json(product);
+
   } catch (error) {
     console.error(
       "GET PRODUCT ERROR:",
@@ -70,13 +74,8 @@ export async function GET(
     );
 
     return NextResponse.json(
-      {
-        message:
-          "Failed to load product",
-      },
-      {
-        status: 500,
-      }
+      { message: "Failed to load product" },
+      { status: 500 }
     );
   }
 }
@@ -86,31 +85,19 @@ export async function PUT(
   { params }: RouteProps
 ) {
   try {
-    const session =
-      await getSession();
+    const session = await getSession();
 
     if (!session) {
       return NextResponse.json(
-        {
-          message: "Unauthorized",
-        },
-        {
-          status: 401,
-        }
+        { message: "Unauthorized" },
+        { status: 401 }
       );
     }
 
-    if (
-      session.role !== "SELLER"
-    ) {
+    if (session.role !== "SELLER") {
       return NextResponse.json(
-        {
-          message:
-            "Seller access required",
-        },
-        {
-          status: 403,
-        }
+        { message: "Seller access required" },
+        { status: 403 }
       );
     }
 
@@ -118,27 +105,18 @@ export async function PUT(
 
     const productId = Number(id);
 
-    if (
-      !Number.isInteger(productId) ||
-      productId <= 0
-    ) {
+    if (!isValidProductId(productId)) {
       return NextResponse.json(
-        {
-          message: "Invalid product ID",
-        },
-        {
-          status: 400,
-        }
+        { message: "Invalid product ID" },
+        { status: 400 }
       );
     }
 
     const existingProduct =
-      await prisma.product.findFirst({
-        where: {
-          id: productId,
-          sellerId: session.id,
-        },
-      });
+      await findOwnedProduct(
+        productId,
+        session.id
+      );
 
     if (!existingProduct) {
       return NextResponse.json(
@@ -146,133 +124,53 @@ export async function PUT(
           message:
             "Product not found or access denied",
         },
-        {
-          status: 404,
-        }
+        { status: 404 }
       );
     }
 
-    const body =
-      await request.json();
+    const body: unknown =
+      await request.json().catch(() => null);
 
-    const name =
-      String(
-        body.name ?? ""
-      ).trim();
+    const validation =
+      validateProduct(body);
 
-    const category =
-      String(
-        body.category ?? ""
-      ).trim();
-
-    const image =
-      String(
-        body.image ?? ""
-      ).trim();
-
-    const description =
-      String(
-        body.description ?? ""
-      ).trim();
-
-    const price =
-      Number(body.price);
-
-    const stock =
-      Number(body.stock);
-
-    if (
-      !name ||
-      !category ||
-      !image ||
-      !description
-    ) {
+    if (!validation.success) {
       return NextResponse.json(
-        {
-          message:
-            "All product fields are required",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    if (
-      !Number.isFinite(price) ||
-      price <= 0
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            "Price must be greater than 0",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    if (
-      !Number.isInteger(stock) ||
-      stock < 0
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            "Stock must be 0 or greater",
-        },
-        {
-          status: 400,
-        }
+        { message: validation.message },
+        { status: 400 }
       );
     }
 
     const updatedProduct =
-      await prisma.product.update({
-        where: {
-          id: productId,
-        },
-
-        data: {
-          name,
-          price,
-          category,
-          image,
-          description,
-          stock,
-        },
-
-        include: {
-          seller: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
-      });
+      await updateProduct(
+        productId,
+        session.id,
+        validation.data
+      );
 
     return NextResponse.json(
       updatedProduct
     );
+
   } catch (error) {
     console.error(
       "UPDATE PRODUCT ERROR:",
       error
     );
 
+    if (hasErrorCode(error, "P2025")) {
+      return NextResponse.json(
+        {
+          message:
+            "Product not found or access denied",
+        },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(
-      {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Failed to update product",
-      },
-      {
-        status: 500,
-      }
+      { message: "Failed to update product" },
+      { status: 500 }
     );
   }
 }
@@ -282,31 +180,19 @@ export async function DELETE(
   { params }: RouteProps
 ) {
   try {
-    const session =
-      await getSession();
+    const session = await getSession();
 
     if (!session) {
       return NextResponse.json(
-        {
-          message: "Unauthorized",
-        },
-        {
-          status: 401,
-        }
+        { message: "Unauthorized" },
+        { status: 401 }
       );
     }
 
-    if (
-      session.role !== "SELLER"
-    ) {
+    if (session.role !== "SELLER") {
       return NextResponse.json(
-        {
-          message:
-            "Seller access required",
-        },
-        {
-          status: 403,
-        }
+        { message: "Seller access required" },
+        { status: 403 }
       );
     }
 
@@ -314,27 +200,18 @@ export async function DELETE(
 
     const productId = Number(id);
 
-    if (
-      !Number.isInteger(productId) ||
-      productId <= 0
-    ) {
+    if (!isValidProductId(productId)) {
       return NextResponse.json(
-        {
-          message: "Invalid product ID",
-        },
-        {
-          status: 400,
-        }
+        { message: "Invalid product ID" },
+        { status: 400 }
       );
     }
 
     const existingProduct =
-      await prisma.product.findFirst({
-        where: {
-          id: productId,
-          sellerId: session.id,
-        },
-      });
+      await findOwnedProduct(
+        productId,
+        session.id
+      );
 
     if (!existingProduct) {
       return NextResponse.json(
@@ -342,38 +219,48 @@ export async function DELETE(
           message:
             "Product not found or access denied",
         },
-        {
-          status: 404,
-        }
+        { status: 404 }
       );
     }
 
-    await prisma.product.delete({
-      where: {
-        id: productId,
-      },
-    });
+    await deleteProduct(
+      productId,
+      session.id
+    );
 
     return NextResponse.json({
-      message:
-        "Product deleted successfully",
+      message: "Product deleted successfully",
     });
+
   } catch (error) {
     console.error(
       "DELETE PRODUCT ERROR:",
       error
     );
 
+    if (hasErrorCode(error, "P2025")) {
+      return NextResponse.json(
+        {
+          message:
+            "Product not found or access denied",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (hasErrorCode(error, "P2003")) {
+      return NextResponse.json(
+        {
+          message:
+            "This product cannot be deleted because it is referenced by other records",
+        },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json(
-      {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Failed to delete product",
-      },
-      {
-        status: 500,
-      }
+      { message: "Failed to delete product" },
+      { status: 500 }
     );
   }
 }
