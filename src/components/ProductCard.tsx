@@ -17,11 +17,14 @@ export default function ProductCard({
       >
         <div className="relative h-72">
           <Image
-            src={product.image}
-            alt={product.name}
-            fill
-            className="object-cover"
-          />
+  src={product.image}
+  alt={product.name}
+  fill
+  sizes="(max-width: 767px) 100vw,
+         (max-width: 1023px) 50vw,
+         33vw"
+  className="object-cover"
+/>
         </div>
       </Link>
 
