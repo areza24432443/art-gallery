@@ -9,6 +9,11 @@ import {
 
 import type { Product } from "@/types/product";
 
+import {
+  loadWishlist,
+  saveWishlist,
+} from "@/lib/wishlist.storage";
+
 type WishlistContextType = {
   wishlistItems: Product[];
 
@@ -25,90 +30,75 @@ type WishlistContextType = {
   ) => boolean;
 };
 
-const WishlistContext =
-  createContext<
-    WishlistContextType | undefined
-  >(undefined);
+const WishlistContext = createContext<
+  WishlistContextType | undefined
+>(undefined);
 
 export function WishlistProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [
-    wishlistItems,
-    setWishlistItems,
-  ] = useState<Product[]>([]);
+  const [wishlistItems, setWishlistItems] =
+    useState<Product[]>([]);
 
   const [isLoaded, setIsLoaded] =
     useState(false);
 
-  // خواندن Wishlist از localStorage
+  // RESTORE WISHLIST
   useEffect(() => {
-    const savedWishlist =
-      localStorage.getItem(
-        "wishlistItems"
-      );
+    const savedWishlist = loadWishlist();
 
-    if (savedWishlist) {
-      setWishlistItems(
-        JSON.parse(savedWishlist)
-      );
-    }
+    setWishlistItems(savedWishlist);
 
     setIsLoaded(true);
   }, []);
 
-  // ذخیره Wishlist
+  // SAVE WISHLIST
   useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem(
-        "wishlistItems",
-        JSON.stringify(
-          wishlistItems
-        )
-      );
+    if (!isLoaded) {
+      return;
     }
+
+    saveWishlist(wishlistItems);
+
   }, [wishlistItems, isLoaded]);
 
+  // ADD PRODUCT
   const addToWishlist = (
     product: Product
   ) => {
-    setWishlistItems(
-      (currentItems) => {
-        const exists =
-          currentItems.some(
-            (item) =>
-              item.id === product.id
-          );
+    setWishlistItems((currentItems) => {
+      const exists = currentItems.some(
+        (item) => item.id === product.id
+      );
 
-        if (exists) {
-          return currentItems;
-        }
-
-        return [
-          ...currentItems,
-          product,
-        ];
+      if (exists) {
+        return currentItems;
       }
-    );
+
+      return [
+        ...currentItems,
+        product,
+      ];
+    });
   };
 
+  // REMOVE PRODUCT
   const removeFromWishlist = (
     id: number
   ) => {
-    setWishlistItems(
-      (currentItems) =>
-        currentItems.filter(
-          (item) =>
-            item.id !== id
-        )
+    setWishlistItems((currentItems) =>
+      currentItems.filter(
+        (item) => item.id !== id
+      )
     );
   };
 
+  // CHECK PRODUCT
   const isInWishlist = (
     id: number
-  ) => {
+  ): boolean => {
     return wishlistItems.some(
       (item) => item.id === id
     );
@@ -129,8 +119,9 @@ export function WishlistProvider({
 }
 
 export function useWishlist() {
-  const context =
-    useContext(WishlistContext);
+  const context = useContext(
+    WishlistContext
+  );
 
   if (!context) {
     throw new Error(
