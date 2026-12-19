@@ -6,10 +6,26 @@ type SellerProduct = {
   id: number;
   name: string;
   price: number;
-  category: string;
   image: string;
   description: string;
   stock: number;
+
+  seller: {
+    id: number;
+    name: string;
+    email?: string;
+  };
+
+  categoryRef: {
+    id: number;
+    name: string;
+
+    department: {
+      id: number;
+      name: string;
+      slug: string;
+    };
+  };
 };
 
 type SellerProductCardProps = {
@@ -28,7 +44,7 @@ export default function SellerProductCard({
     <div className="border rounded-xl p-5">
       <div className="space-y-2">
         <p className="text-sm text-gray-500">
-          {product.category}
+          {product.categoryRef.department.name}
         </p>
 
         <h2 className="text-xl font-bold">
@@ -39,9 +55,13 @@ export default function SellerProductCard({
           ${product.price}
         </p>
 
-        <p className="text-gray-500">
-          Stock: {product.stock}
-        </p>
+        <p className="text-sm text-gray-500">
+  {product.categoryRef.name}
+</p>
+
+<p className="text-xs text-gray-400">
+  {product.categoryRef.department.name}
+</p>
 
         <p className="text-sm text-gray-400">
           Product ID: {product.id}

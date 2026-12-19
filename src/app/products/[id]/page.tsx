@@ -1,8 +1,4 @@
-import Image from "next/image";
-
-import {
-  notFound,
-} from "next/navigation";
+import { notFound } from "next/navigation";
 
 import Navbar from "@/components/Navbar";
 import AddToCartButton from "@/components/AddToCartButton";
@@ -11,6 +7,7 @@ import WishlistButton from "@/components/WishlistButton";
 import { prisma } from "@/lib/prisma";
 
 import type { Product } from "@/types/product";
+
 export const instant = false;
 
 type ProductDetailsPageProps = {
@@ -22,17 +19,31 @@ type ProductDetailsPageProps = {
 export default async function ProductDetailsPage({
   params,
 }: ProductDetailsPageProps) {
-  const { id } =
-    await params;
+  const { id } = await params;
+
+  const productId = Number(id);
+
+  if (
+    !Number.isInteger(productId) ||
+    productId <= 0
+  ) {
+    notFound();
+  }
 
   const databaseProduct =
     await prisma.product.findUnique({
       where: {
-        id: Number(id),
+        id: productId,
       },
 
       include: {
         seller: {
+          select: {
+            name: true,
+          },
+        },
+
+        categoryRef: {
           select: {
             name: true,
           },
@@ -54,7 +65,8 @@ export default async function ProductDetailsPage({
       databaseProduct.price,
 
     category:
-      databaseProduct.category,
+      databaseProduct
+        .categoryRef.name,
 
     artist:
       databaseProduct.seller.name,
@@ -73,21 +85,16 @@ export default async function ProductDetailsPage({
     <main>
       <Navbar />
 
-      <section className="max-w-7xl mx-auto px-6 py-12">
-        <div className="grid md:grid-cols-2 gap-12">
+      <section className="max-w-6xl mx-auto px-6 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
 
-          {/* IMAGE */}
-
-          <div className="relative h-[550px] rounded-xl overflow-hidden">
-            <Image
+          <div>
+            <img
               src={product.image}
               alt={product.name}
-              fill
-              className="object-cover"
+              className="w-full rounded-2xl object-cover"
             />
           </div>
-
-          {/* INFORMATION */}
 
           <div>
             <p className="text-gray-500">
@@ -98,14 +105,12 @@ export default async function ProductDetailsPage({
               {product.name}
             </h1>
 
-            <p className="text-gray-600 mt-4">
+            <p className="text-gray-600 mt-3">
               Seller:{" "}
-              <span className="font-semibold">
-                {product.artist}
-              </span>
+              {product.artist}
             </p>
 
-            <p className="text-3xl font-bold mt-6">
+            <p className="text-2xl font-semibold mt-6">
               ${product.price}
             </p>
 
@@ -113,14 +118,12 @@ export default async function ProductDetailsPage({
               {product.description}
             </p>
 
-            <p className="mt-6">
+            <p className="mt-5">
               Stock:{" "}
-              <strong>
-                {product.stock}
-              </strong>
+              {product.stock}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap gap-4 mt-8">
               <AddToCartButton
                 product={product}
               />

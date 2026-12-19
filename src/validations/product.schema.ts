@@ -1,6 +1,6 @@
 export type ProductInput = {
   name: string;
-  category: string;
+  categoryId: number;
   image: string;
   description: string;
   price: number;
@@ -17,14 +17,20 @@ type ValidationResult =
       message: string;
     };
 
-function parseText(value: unknown): string {
+function parseText(
+  value: unknown
+): string {
   return typeof value === "string"
     ? value.trim()
     : "";
 }
 
-function parseNumber(value: unknown): number {
-  if (typeof value === "number") {
+function parseNumber(
+  value: unknown
+): number {
+  if (
+    typeof value === "number"
+  ) {
     return value;
   }
 
@@ -48,63 +54,97 @@ export function validateProduct(
   ) {
     return {
       success: false,
-      message: "Invalid product data",
+      message:
+        "Invalid product data",
     };
   }
 
   const input =
-    body as Record<string, unknown>;
+    body as Record<
+      string,
+      unknown
+    >;
 
-  const name = parseText(input.name);
+  const name =
+    parseText(input.name);
 
-  const category = parseText(input.category);
+  const categoryId =
+    parseNumber(
+      input.categoryId
+    );
 
-  const image = parseText(input.image);
+  const image =
+    parseText(input.image);
 
-  const description = parseText(input.description);
+  const description =
+    parseText(
+      input.description
+    );
 
-  const price = parseNumber(input.price);
+  const price =
+    parseNumber(input.price);
 
-  const stock = parseNumber(input.stock);
+  const stock =
+    parseNumber(input.stock);
 
   if (
     !name ||
-    !category ||
     !image ||
     !description
   ) {
     return {
       success: false,
-      message: "All product fields are required",
+      message:
+        "All product fields are required",
     };
   }
 
   if (
-    !Number.isFinite(price) ||
+    !Number.isInteger(
+      categoryId
+    ) ||
+    categoryId <= 0
+  ) {
+    return {
+      success: false,
+      message:
+        "A valid category is required",
+    };
+  }
+
+  if (
+    !Number.isFinite(
+      price
+    ) ||
     price <= 0
   ) {
     return {
       success: false,
-      message: "Price must be greater than 0",
+      message:
+        "Price must be greater than 0",
     };
   }
 
   if (
-    !Number.isInteger(stock) ||
+    !Number.isInteger(
+      stock
+    ) ||
     stock < 0 ||
     stock > 2147483647
   ) {
     return {
       success: false,
-      message: "Invalid stock quantity",
+      message:
+        "Invalid stock quantity",
     };
   }
 
   return {
     success: true,
+
     data: {
       name,
-      category,
+      categoryId,
       image,
       description,
       price,

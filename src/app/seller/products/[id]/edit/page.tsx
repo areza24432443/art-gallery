@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -14,11 +15,23 @@ import {
   useAuth,
 } from "@/context/AuthContext";
 
+type Category = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+type Department = {
+  id: number;
+  name: string;
+  slug: string;
+  categories: Category[];
+};
+
 type ProductData = {
   id: number;
   name: string;
   price: number;
-  category: string;
   image: string;
   description: string;
   stock: number;
@@ -26,6 +39,17 @@ type ProductData = {
   seller: {
     id: number;
     name: string;
+  };
+
+  categoryRef: {
+    id: number;
+    name: string;
+
+    department: {
+      id: number;
+      name: string;
+      slug: string;
+    };
   };
 };
 
@@ -44,16 +68,28 @@ export default function EditProductPage() {
   const productId =
     Number(params.id);
 
+  const [
+    departments,
+    setDepartments,
+  ] = useState<
+    Department[]
+  >([]);
+
+  const [
+    departmentId,
+    setDepartmentId,
+  ] = useState("");
+
+  const [
+    categoryId,
+    setCategoryId,
+  ] = useState("");
+
   const [name, setName] =
     useState("");
 
   const [price, setPrice] =
     useState("");
-
-  const [
-    category,
-    setCategory,
-  ] = useState("");
 
   const [stock, setStock] =
     useState("");
@@ -94,47 +130,69 @@ export default function EditProductPage() {
       return;
     }
 
-    const loadProduct =
+    const loadData =
       async () => {
         try {
           setIsLoading(true);
-          setError("");
 
-          const response =
-            await fetch(
+          const [
+            departmentsResponse,
+            productResponse,
+          ] = await Promise.all([
+            fetch(
+              "/api/departments",
+              {
+                cache:
+                  "no-store",
+              }
+            ),
+
+            fetch(
               `/api/products/${productId}`,
               {
-                cache: "no-store",
+                cache:
+                  "no-store",
               }
-            );
+            ),
+          ]);
 
-          const data =
-            await response.json();
+          const departmentsData =
+            await departmentsResponse.json();
 
-          if (!response.ok) {
+          const productData =
+            await productResponse.json();
+
+          if (
+            !departmentsResponse.ok
+          ) {
             throw new Error(
-              data.message ||
+              departmentsData.message ||
+                "Failed to load departments"
+            );
+          }
+
+          if (!productResponse.ok) {
+            throw new Error(
+              productData.message ||
                 "Failed to load product"
             );
           }
 
           const product =
-            data as ProductData;
+            productData as ProductData;
 
-          // فقط برای UX
-          // امنیت اصلی داخل API است
           if (
             product.seller.id !==
             user.id
           ) {
-            setError(
+            throw new Error(
               "You do not have permission to edit this product."
             );
-
-            setIsLoading(false);
-
-            return;
           }
+
+          setDepartments(
+            departmentsData
+          );
 
           setName(
             product.name
@@ -144,10 +202,6 @@ export default function EditProductPage() {
             String(
               product.price
             )
-          );
-
-          setCategory(
-            product.category
           );
 
           setStock(
@@ -163,9 +217,22 @@ export default function EditProductPage() {
           setDescription(
             product.description
           );
+
+          setDepartmentId(
+            String(
+              product.categoryRef
+                .department.id
+            )
+          );
+
+          setCategoryId(
+            String(
+              product.categoryRef.id
+            )
+          );
         } catch (error) {
           console.error(
-            "LOAD PRODUCT ERROR:",
+            "LOAD EDIT PRODUCT ERROR:",
             error
           );
 
@@ -179,12 +246,42 @@ export default function EditProductPage() {
         }
       };
 
-    loadProduct();
+    loadData();
   }, [
     user,
     authLoading,
     productId,
   ]);
+
+  const selectedDepartment =
+    useMemo(
+      () =>
+        departments.find(
+          (department) =>
+            department.id ===
+            Number(
+              departmentId
+            )
+        ),
+      [
+        departments,
+        departmentId,
+      ]
+    );
+
+  const categories =
+    selectedDepartment
+      ?.categories ?? [];
+
+  const handleDepartmentChange = (
+    value: string
+  ) => {
+    setDepartmentId(
+      value
+    );
+
+    setCategoryId("");
+  };
 
   const handleSubmit =
     async (
@@ -193,16 +290,17 @@ export default function EditProductPage() {
     ) => {
       event.preventDefault();
 
-      if (!user) {
+      setError("");
+
+      if (!categoryId) {
         setError(
-          "Please login first."
+          "Please select a category."
         );
 
         return;
       }
 
       setIsSaving(true);
-      setError("");
 
       try {
         const response =
@@ -225,16 +323,19 @@ export default function EditProductPage() {
                       price
                     ),
 
-                  category,
-
-                  stock:
+                  categoryId:
                     Number(
-                      stock
+                      categoryId
                     ),
 
                   image,
 
                   description,
+
+                  stock:
+                    Number(
+                      stock
+                    ),
                 }),
             }
           );
@@ -276,9 +377,7 @@ export default function EditProductPage() {
   ) {
     return (
       <section className="p-10">
-        <p>
-          Loading product...
-        </p>
+        Loading product...
       </section>
     );
   }
@@ -286,7 +385,8 @@ export default function EditProductPage() {
   if (error && !name) {
     return (
       <section className="p-10">
-        <h1 className="text-3xl font-bold">
+
+        <h1 className="text-2xl font-bold text-red-600">
           {error}
         </h1>
 
@@ -300,12 +400,14 @@ export default function EditProductPage() {
         >
           Back to Products
         </button>
+
       </section>
     );
   }
 
   return (
     <section className="p-10">
+
       <h1 className="text-4xl font-bold">
         Edit Product
       </h1>
@@ -327,6 +429,7 @@ export default function EditProductPage() {
         }
         className="max-w-2xl mt-10 space-y-6"
       >
+
         <div>
           <label className="block mb-2">
             Product Name
@@ -338,13 +441,101 @@ export default function EditProductPage() {
               event
             ) =>
               setName(
-                event.target
-                  .value
+                event.target.value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
             required
           />
+        </div>
+
+        <div>
+          <label className="block mb-2">
+            Department
+          </label>
+
+          <select
+            value={
+              departmentId
+            }
+            onChange={(
+              event
+            ) =>
+              handleDepartmentChange(
+                event.target.value
+              )
+            }
+            className="border w-full px-4 py-3 rounded-lg"
+            required
+          >
+            <option value="">
+              Select Department
+            </option>
+
+            {departments.map(
+              (
+                department
+              ) => (
+                <option
+                  key={
+                    department.id
+                  }
+                  value={
+                    department.id
+                  }
+                >
+                  {
+                    department.name
+                  }
+                </option>
+              )
+            )}
+          </select>
+        </div>
+
+        <div>
+          <label className="block mb-2">
+            Category
+          </label>
+
+          <select
+            value={
+              categoryId
+            }
+            onChange={(
+              event
+            ) =>
+              setCategoryId(
+                event.target.value
+              )
+            }
+            disabled={
+              !departmentId
+            }
+            className="border w-full px-4 py-3 rounded-lg disabled:bg-gray-100"
+            required
+          >
+            <option value="">
+              Select Category
+            </option>
+
+            {categories.map(
+              (category) => (
+                <option
+                  key={
+                    category.id
+                  }
+                  value={
+                    category.id
+                  }
+                >
+                  {
+                    category.name
+                  }
+                </option>
+              )
+            )}
+          </select>
         </div>
 
         <div>
@@ -355,55 +546,18 @@ export default function EditProductPage() {
           <input
             type="number"
             step="0.01"
-            min="0"
+            min="0.01"
             value={price}
             onChange={(
               event
             ) =>
               setPrice(
-                event.target
-                  .value
+                event.target.value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
             required
           />
-        </div>
-
-        <div>
-          <label className="block mb-2">
-            Category
-          </label>
-
-          <select
-            value={category}
-            onChange={(
-              event
-            ) =>
-              setCategory(
-                event.target
-                  .value
-              )
-            }
-            className="border w-full px-4 py-3 rounded-lg"
-            required
-          >
-            <option value="Painting">
-              Painting
-            </option>
-
-            <option value="Sculpture">
-              Sculpture
-            </option>
-
-            <option value="Calligraphy">
-              Calligraphy
-            </option>
-
-            <option value="Handmade">
-              Handmade
-            </option>
-          </select>
         </div>
 
         <div>
@@ -419,8 +573,7 @@ export default function EditProductPage() {
               event
             ) =>
               setStock(
-                event.target
-                  .value
+                event.target.value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
@@ -439,12 +592,10 @@ export default function EditProductPage() {
               event
             ) =>
               setImage(
-                event.target
-                  .value
+                event.target.value
               )
             }
             className="border w-full px-4 py-3 rounded-lg"
-            placeholder="/products/painting-1.jpg"
             required
           />
         </div>
@@ -462,8 +613,7 @@ export default function EditProductPage() {
               event
             ) =>
               setDescription(
-                event.target
-                  .value
+                event.target.value
               )
             }
             rows={5}
@@ -473,9 +623,12 @@ export default function EditProductPage() {
         </div>
 
         <div className="flex gap-4">
+
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={
+              isSaving
+            }
             className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
           >
             {isSaving
@@ -494,6 +647,7 @@ export default function EditProductPage() {
           >
             Cancel
           </button>
+
         </div>
       </form>
     </section>

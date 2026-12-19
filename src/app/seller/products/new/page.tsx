@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -8,9 +10,39 @@ import {
   useRouter,
 } from "next/navigation";
 
-export default function AddProductPage() {
+type Category = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+type Department = {
+  id: number;
+  name: string;
+  slug: string;
+  categories: Category[];
+};
+
+export default function NewProductPage() {
   const router =
     useRouter();
+
+  const [
+    departments,
+    setDepartments,
+  ] = useState<
+    Department[]
+  >([]);
+
+  const [
+    departmentId,
+    setDepartmentId,
+  ] = useState("");
+
+  const [
+    categoryId,
+    setCategoryId,
+  ] = useState("");
 
   const [name, setName] =
     useState("");
@@ -18,12 +50,10 @@ export default function AddProductPage() {
   const [price, setPrice] =
     useState("");
 
-  const [
-    category,
-    setCategory,
-  ] = useState("Painting");
-
   const [stock, setStock] =
+    useState("");
+
+  const [image, setImage] =
     useState("");
 
   const [
@@ -31,100 +61,211 @@ export default function AddProductPage() {
     setDescription,
   ] = useState("");
 
-  const [image, setImage] =
-    useState(
-      "/products/painting-1.jpg"
-    );
+  const [
+    isLoading,
+    setIsLoading,
+  ] = useState(true);
 
-  const [isSubmitting,
-    setIsSubmitting,
+  const [
+    isSaving,
+    setIsSaving,
   ] = useState(false);
 
   const [error, setError] =
     useState("");
 
-  const handleSubmit = async (
-    event:
-      React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
+  useEffect(() => {
+    const loadDepartments =
+      async () => {
+        try {
+          const response =
+            await fetch(
+              "/api/departments",
+              {
+                cache:
+                  "no-store",
+              }
+            );
 
-    setIsSubmitting(true);
-    setError("");
+          const data =
+            await response.json();
 
-    try {
-      const response =
-        await fetch(
-          "/api/products",
-          {
-            method: "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body: JSON.stringify({
-              name,
-              price: Number(price),
-              category,
-              image,
-              description,
-              stock: Number(stock),
-
-              // TEMPORARY
-              // این عدد باید ID
-              // Seller داخل Database باشد
-             body: JSON.stringify({
-  name,
-  price: Number(price),
-  category,
-  image,
-  description,
-  stock: Number(stock),
-}),
-            }),
+          if (!response.ok) {
+            throw new Error(
+              data.message ||
+                "Failed to load departments"
+            );
           }
+
+          setDepartments(
+            data
+          );
+        } catch (error) {
+          console.error(
+            "LOAD DEPARTMENTS ERROR:",
+            error
+          );
+
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not load departments."
+          );
+        } finally {
+          setIsLoading(
+            false
+          );
+        }
+      };
+
+    loadDepartments();
+  }, []);
+
+  const selectedDepartment =
+    useMemo(
+      () =>
+        departments.find(
+          (department) =>
+            department.id ===
+            Number(
+              departmentId
+            )
+        ),
+      [
+        departments,
+        departmentId,
+      ]
+    );
+
+  const categories =
+    selectedDepartment
+      ?.categories ?? [];
+
+  const handleDepartmentChange = (
+    value: string
+  ) => {
+    setDepartmentId(
+      value
+    );
+
+    // وقتی Department عوض شد
+    // Category قبلی پاک شود
+    setCategoryId("");
+  };
+
+  const handleSubmit =
+    async (
+      event:
+        React.FormEvent<HTMLFormElement>
+    ) => {
+      event.preventDefault();
+
+      setError("");
+
+      if (!departmentId) {
+        setError(
+          "Please select a department."
         );
 
-      if (!response.ok) {
-        throw new Error(
-          "Failed to create product"
-        );
+        return;
       }
 
-      const newProduct =
-        await response.json();
+      if (!categoryId) {
+        setError(
+          "Please select a category."
+        );
 
-      console.log(
-        "PRODUCT CREATED:",
-        newProduct
-      );
+        return;
+      }
 
-      router.push(
-        "/seller/products"
-      );
+      setIsSaving(true);
 
-      router.refresh();
-    } catch (error) {
-      console.error(error);
+      try {
+        const response =
+          await fetch(
+            "/api/products",
+            {
+              method: "POST",
 
-      setError(
-        "Could not create product."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
+
+              body:
+                JSON.stringify({
+                  name,
+
+                  price:
+                    Number(
+                      price
+                    ),
+
+                  categoryId:
+                    Number(
+                      categoryId
+                    ),
+
+                  image,
+
+                  description,
+
+                  stock:
+                    Number(
+                      stock
+                    ),
+                }),
+            }
+          );
+
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to create product"
+          );
+        }
+
+        router.push(
+          "/seller/products"
+        );
+
+        router.refresh();
+      } catch (error) {
+        console.error(
+          "CREATE PRODUCT ERROR:",
+          error
+        );
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not create product."
+        );
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
+  if (isLoading) {
+    return (
+      <section className="p-10">
+        Loading...
+      </section>
+    );
+  }
 
   return (
     <section className="p-10">
+
       <h1 className="text-4xl font-bold">
         Add Product
       </h1>
 
       <p className="text-gray-600 mt-2">
-        Add a new artwork to
+        Add a new product to
         your store.
       </p>
 
@@ -135,9 +276,12 @@ export default function AddProductPage() {
       )}
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={
+          handleSubmit
+        }
         className="max-w-2xl mt-10 space-y-6"
       >
+
         <div>
           <label className="block mb-2">
             Product Name
@@ -145,7 +289,9 @@ export default function AddProductPage() {
 
           <input
             value={name}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setName(
                 event.target.value
               )
@@ -157,13 +303,108 @@ export default function AddProductPage() {
 
         <div>
           <label className="block mb-2">
+            Department
+          </label>
+
+          <select
+            value={
+              departmentId
+            }
+            onChange={(
+              event
+            ) =>
+              handleDepartmentChange(
+                event.target.value
+              )
+            }
+            className="border w-full px-4 py-3 rounded-lg"
+            required
+          >
+            <option value="">
+              Select Department
+            </option>
+
+            {departments.map(
+              (
+                department
+              ) => (
+                <option
+                  key={
+                    department.id
+                  }
+                  value={
+                    department.id
+                  }
+                >
+                  {
+                    department.name
+                  }
+                </option>
+              )
+            )}
+          </select>
+        </div>
+
+        <div>
+          <label className="block mb-2">
+            Category
+          </label>
+
+          <select
+            value={
+              categoryId
+            }
+            onChange={(
+              event
+            ) =>
+              setCategoryId(
+                event.target.value
+              )
+            }
+            disabled={
+              !departmentId
+            }
+            className="border w-full px-4 py-3 rounded-lg disabled:bg-gray-100"
+            required
+          >
+            <option value="">
+              {departmentId
+                ? "Select Category"
+                : "Select Department First"}
+            </option>
+
+            {categories.map(
+              (category) => (
+                <option
+                  key={
+                    category.id
+                  }
+                  value={
+                    category.id
+                  }
+                >
+                  {
+                    category.name
+                  }
+                </option>
+              )
+            )}
+          </select>
+        </div>
+
+        <div>
+          <label className="block mb-2">
             Price
           </label>
 
           <input
             type="number"
+            step="0.01"
+            min="0.01"
             value={price}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setPrice(
                 event.target.value
               )
@@ -175,45 +416,16 @@ export default function AddProductPage() {
 
         <div>
           <label className="block mb-2">
-            Category
-          </label>
-
-          <select
-            value={category}
-            onChange={(event) =>
-              setCategory(
-                event.target.value
-              )
-            }
-            className="border w-full px-4 py-3 rounded-lg"
-          >
-            <option value="Painting">
-              Painting
-            </option>
-
-            <option value="Sculpture">
-              Sculpture
-            </option>
-
-            <option value="Calligraphy">
-              Calligraphy
-            </option>
-
-            <option value="Handmade">
-              Handmade
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block mb-2">
             Stock
           </label>
 
           <input
             type="number"
+            min="0"
             value={stock}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setStock(
                 event.target.value
               )
@@ -230,18 +442,17 @@ export default function AddProductPage() {
 
           <input
             value={image}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               setImage(
                 event.target.value
               )
             }
+            placeholder="/products/product.jpg"
             className="border w-full px-4 py-3 rounded-lg"
+            required
           />
-
-          <p className="text-sm text-gray-500 mt-2">
-            Example:
-            /products/painting-1.jpg
-          </p>
         </div>
 
         <div>
@@ -250,8 +461,12 @@ export default function AddProductPage() {
           </label>
 
           <textarea
-            value={description}
-            onChange={(event) =>
+            value={
+              description
+            }
+            onChange={(
+              event
+            ) =>
               setDescription(
                 event.target.value
               )
@@ -262,15 +477,33 @@ export default function AddProductPage() {
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
-        >
-          {isSubmitting
-            ? "Adding..."
-            : "Add Product"}
-        </button>
+        <div className="flex gap-4">
+
+          <button
+            type="submit"
+            disabled={
+              isSaving
+            }
+            className="bg-black text-white px-6 py-3 rounded-lg disabled:opacity-50"
+          >
+            {isSaving
+              ? "Saving..."
+              : "Add Product"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                "/seller/products"
+              )
+            }
+            className="border px-6 py-3 rounded-lg"
+          >
+            Cancel
+          </button>
+
+        </div>
       </form>
     </section>
   );

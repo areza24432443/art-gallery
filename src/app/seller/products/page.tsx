@@ -17,7 +17,6 @@ type SellerProduct = {
   id: number;
   name: string;
   price: number;
-  category: string;
   image: string;
   description: string;
   stock: number;
@@ -26,6 +25,17 @@ type SellerProduct = {
     id: number;
     name: string;
     email?: string;
+  };
+
+  categoryRef: {
+    id: number;
+    name: string;
+
+    department: {
+      id: number;
+      name: string;
+      slug: string;
+    };
   };
 };
 
@@ -188,7 +198,7 @@ export default function SellerProductsPage() {
     );
   }
 
-   console.log("PRODUCTS:", products);
+  
 
   return (
     <section className="p-10">
