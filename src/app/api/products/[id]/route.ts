@@ -4,7 +4,6 @@ import { getSession } from "@/lib/session";
 
 import {
   getProductById,
-  findOwnedProduct,
   updateProduct,
   deleteProduct,
 } from "@/services/product.service";
@@ -12,6 +11,11 @@ import {
 import {
   validateProduct,
 } from "@/validations/product.schema";
+
+import {
+  apiSuccess,
+  apiFailure,
+} from "@/lib/api-response";
 
 type RouteProps = {
   params: Promise<{
@@ -50,7 +54,10 @@ export async function GET(
 
     if (!isValidProductId(productId)) {
       return NextResponse.json(
-        { message: "Invalid product ID" },
+        apiFailure(
+          "BAD_REQUEST",
+          "Invalid product ID"
+        ),
         { status: 400 }
       );
     }
@@ -60,12 +67,17 @@ export async function GET(
 
     if (!product) {
       return NextResponse.json(
-        { message: "Product not found" },
+        apiFailure(
+          "NOT_FOUND",
+          "Product not found"
+        ),
         { status: 404 }
       );
     }
 
-    return NextResponse.json(product);
+    return NextResponse.json(
+      apiSuccess(product)
+    );
 
   } catch (error) {
     console.error(
@@ -74,7 +86,10 @@ export async function GET(
     );
 
     return NextResponse.json(
-      { message: "Failed to load product" },
+      apiFailure(
+        "INTERNAL_ERROR",
+        "Failed to load product"
+      ),
       { status: 500 }
     );
   }
@@ -89,14 +104,20 @@ export async function PUT(
 
     if (!session) {
       return NextResponse.json(
-        { message: "Unauthorized" },
+        apiFailure(
+          "UNAUTHORIZED",
+          "Unauthorized"
+        ),
         { status: 401 }
       );
     }
 
     if (session.role !== "SELLER") {
       return NextResponse.json(
-        { message: "Seller access required" },
+        apiFailure(
+          "FORBIDDEN",
+          "Seller access required"
+        ),
         { status: 403 }
       );
     }
@@ -107,36 +128,25 @@ export async function PUT(
 
     if (!isValidProductId(productId)) {
       return NextResponse.json(
-        { message: "Invalid product ID" },
+        apiFailure(
+          "BAD_REQUEST",
+          "Invalid product ID"
+        ),
         { status: 400 }
-      );
-    }
-
-    const existingProduct =
-      await findOwnedProduct(
-        productId,
-        session.id
-      );
-
-    if (!existingProduct) {
-      return NextResponse.json(
-        {
-          message:
-            "Product not found or access denied",
-        },
-        { status: 404 }
       );
     }
 
     const body: unknown =
       await request.json().catch(() => null);
 
-    const validation =
-      validateProduct(body);
+    const validation = validateProduct(body);
 
     if (!validation.success) {
       return NextResponse.json(
-        { message: validation.message },
+        apiFailure(
+          "VALIDATION_ERROR",
+          validation.message
+        ),
         { status: 400 }
       );
     }
@@ -149,7 +159,7 @@ export async function PUT(
       );
 
     return NextResponse.json(
-      updatedProduct
+      apiSuccess(updatedProduct)
     );
 
   } catch (error) {
@@ -160,21 +170,23 @@ export async function PUT(
 
     if (hasErrorCode(error, "P2025")) {
       return NextResponse.json(
-        {
-          message:
-            "Product not found or access denied",
-        },
+        apiFailure(
+          "NOT_FOUND",
+          "Product not found or access denied"
+        ),
         { status: 404 }
       );
     }
 
     return NextResponse.json(
-      { message: "Failed to update product" },
+      apiFailure(
+        "INTERNAL_ERROR",
+        "Failed to update product"
+      ),
       { status: 500 }
     );
   }
 }
-
 export async function DELETE(
   request: Request,
   { params }: RouteProps
@@ -184,14 +196,20 @@ export async function DELETE(
 
     if (!session) {
       return NextResponse.json(
-        { message: "Unauthorized" },
+        apiFailure(
+          "UNAUTHORIZED",
+          "Unauthorized"
+        ),
         { status: 401 }
       );
     }
 
     if (session.role !== "SELLER") {
       return NextResponse.json(
-        { message: "Seller access required" },
+        apiFailure(
+          "FORBIDDEN",
+          "Seller access required"
+        ),
         { status: 403 }
       );
     }
@@ -202,24 +220,11 @@ export async function DELETE(
 
     if (!isValidProductId(productId)) {
       return NextResponse.json(
-        { message: "Invalid product ID" },
+        apiFailure(
+          "BAD_REQUEST",
+          "Invalid product ID"
+        ),
         { status: 400 }
-      );
-    }
-
-    const existingProduct =
-      await findOwnedProduct(
-        productId,
-        session.id
-      );
-
-    if (!existingProduct) {
-      return NextResponse.json(
-        {
-          message:
-            "Product not found or access denied",
-        },
-        { status: 404 }
       );
     }
 
@@ -228,9 +233,11 @@ export async function DELETE(
       session.id
     );
 
-    return NextResponse.json({
-      message: "Product deleted successfully",
-    });
+    return NextResponse.json(
+      apiSuccess({
+        message: "Product deleted successfully",
+      })
+    );
 
   } catch (error) {
     console.error(
@@ -240,26 +247,29 @@ export async function DELETE(
 
     if (hasErrorCode(error, "P2025")) {
       return NextResponse.json(
-        {
-          message:
-            "Product not found or access denied",
-        },
+        apiFailure(
+          "NOT_FOUND",
+          "Product not found or access denied"
+        ),
         { status: 404 }
       );
     }
 
     if (hasErrorCode(error, "P2003")) {
       return NextResponse.json(
-        {
-          message:
-            "This product cannot be deleted because it is referenced by other records",
-        },
+        apiFailure(
+          "CONFLICT",
+          "This product cannot be deleted because it is referenced by other records"
+        ),
         { status: 409 }
       );
     }
 
     return NextResponse.json(
-      { message: "Failed to delete product" },
+      apiFailure(
+        "INTERNAL_ERROR",
+        "Failed to delete product"
+      ),
       { status: 500 }
     );
   }

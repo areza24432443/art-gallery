@@ -5,23 +5,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { useAuth } from "@/context/AuthContext";
+import {
+  isApiResponse,
+  isMessageData,
+} from "@/validations/api-response.guard";
+import {
+  isSellerProductArray,
+} from "@/validations/seller-product.guard";
 
-type SellerProduct = {
-  id: number;
-  name: string;
-  price: number;
-  category: string;
-  image: string;
-  description: string;
-  stock: number;
-  sellerId?: number;
-
-  seller?: {
-    id: number;
-    name: string;
-    email?: string;
-  } | null;
-};
+import type {
+  SellerProduct,
+} from "@/types/seller-product";
 
 export default function SellerProductsPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -55,21 +49,27 @@ export default function SellerProductsPage() {
           }
         );
 
-        const data = await response.json();
+       const result: unknown =
+  await response.json().catch(() => null);
 
-        if (!response.ok) {
-          throw new Error(
-            data.message || "Failed to load products"
-          );
-        }
+if (
+  !isApiResponse(
+    result,
+    isSellerProductArray
+  )
+) {
+  throw new Error("Invalid API response");
+}
 
-        if (!Array.isArray(data)) {
-          throw new Error(
-            "Products API did not return an array."
-          );
-        }
+if (!result.success) {
+  throw new Error(result.error.message);
+}
 
-        setProducts(data);
+if (!response.ok) {
+  throw new Error("Failed to load products");
+}
+
+setProducts(result.data);
       } catch (error) {
         console.error(
           "LOAD SELLER PRODUCTS ERROR:",
@@ -106,15 +106,25 @@ export default function SellerProductsPage() {
         }
       );
 
-      if (!response.ok) {
-        const data = await response
-          .json()
-          .catch(() => ({}));
+      const result: unknown =
+  await response.json().catch(() => null);
 
-        throw new Error(
-          data.message || "Failed to delete product"
-        );
-      }
+if (
+  !isApiResponse(
+    result,
+    isMessageData
+  )
+) {
+  throw new Error("Invalid API response");
+}
+
+if (!result.success) {
+  throw new Error(result.error.message);
+}
+
+if (!response.ok) {
+  throw new Error("Failed to delete product");
+}
 
       setProducts((currentProducts) =>
         currentProducts.filter(
@@ -204,7 +214,7 @@ export default function SellerProductsPage() {
               className="border rounded-xl p-6"
             >
               <p className="text-sm text-gray-500">
-                {product.category}
+               {product.categoryRef.name}
               </p>
 
               <h2 className="text-xl font-bold mt-2">

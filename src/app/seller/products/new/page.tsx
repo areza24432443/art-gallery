@@ -9,6 +9,10 @@ import {
 import {
   useRouter,
 } from "next/navigation";
+import {
+  isApiResponse,
+  isObject,
+} from "@/validations/api-response.guard";
 
 type Category = {
   id: number;
@@ -218,16 +222,27 @@ export default function NewProductPage() {
             }
           );
 
-        const data =
-          await response.json();
+      const result: unknown =
+  await response.json().catch(() => null);
 
-        if (!response.ok) {
-          throw new Error(
-            data.message ||
-              "Failed to create product"
-          );
-        }
+if (
+  !isApiResponse(
+    result,
+    (value): value is { id: number } =>
+      isObject(value) &&
+      typeof value.id === "number"
+  )
+) {
+  throw new Error("Invalid API response");
+}
 
+if (!result.success) {
+  throw new Error(result.error.message);
+}
+
+if (!response.ok) {
+  throw new Error("Failed to create product");
+}
         router.push(
           "/seller/products"
         );

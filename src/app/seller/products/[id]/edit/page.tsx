@@ -15,6 +15,14 @@ import {
   useAuth,
 } from "@/context/AuthContext";
 
+import {
+  isApiResponse,
+} from "@/validations/api-response.guard";
+
+import {
+  isSellerProduct,
+} from "@/validations/seller-product.guard";
+
 type Category = {
   id: number;
   name: string;
@@ -28,30 +36,7 @@ type Department = {
   categories: Category[];
 };
 
-type ProductData = {
-  id: number;
-  name: string;
-  price: number;
-  image: string;
-  description: string;
-  stock: number;
 
-  seller: {
-    id: number;
-    name: string;
-  };
-
-  categoryRef: {
-    id: number;
-    name: string;
-
-    department: {
-      id: number;
-      name: string;
-      slug: string;
-    };
-  };
-};
 
 export default function EditProductPage() {
   const params =
@@ -159,8 +144,8 @@ export default function EditProductPage() {
           const departmentsData =
             await departmentsResponse.json();
 
-          const productData =
-            await productResponse.json();
+         const productData: unknown =
+  await productResponse.json().catch(() => null);
 
           if (
             !departmentsResponse.ok
@@ -171,15 +156,24 @@ export default function EditProductPage() {
             );
           }
 
-          if (!productResponse.ok) {
-            throw new Error(
-              productData.message ||
-                "Failed to load product"
-            );
-          }
+          if (
+  !isApiResponse(
+    productData,
+    isSellerProduct
+  )
+) {
+  throw new Error("Invalid API response");
+}
 
-          const product =
-            productData as ProductData;
+if (!productData.success) {
+  throw new Error(productData.error.message);
+}
+
+if (!productResponse.ok) {
+  throw new Error("Failed to load product");
+}
+
+const product = productData.data;
 
           if (
             product.seller.id !==
@@ -340,15 +334,25 @@ export default function EditProductPage() {
             }
           );
 
-        const data =
-          await response.json();
+       const result: unknown =
+  await response.json().catch(() => null);
 
-        if (!response.ok) {
-          throw new Error(
-            data.message ||
-              "Failed to update product"
-          );
-        }
+if (
+  !isApiResponse(
+    result,
+    isSellerProduct
+  )
+) {
+  throw new Error("Invalid API response");
+}
+
+if (!result.success) {
+  throw new Error(result.error.message);
+}
+
+if (!response.ok) {
+  throw new Error("Failed to update product");
+}
 
         router.push(
           "/seller/products"

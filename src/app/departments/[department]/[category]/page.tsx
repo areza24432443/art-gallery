@@ -6,7 +6,7 @@ import ProductCard from "@/components/ProductCard";
 
 import { prisma } from "@/lib/prisma";
 
-import type { Product } from "@/types/product";
+import { toProductDTO } from "@/mappers/product.mapper";
 
 export const instant = false;
 
@@ -67,23 +67,15 @@ export default async function CategoryProductsPage({
     notFound();
   }
 
-  const products: Product[] =
-    categoryData.products.map(
-      (product) => ({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        category:
-          categoryData.name,
-        artist:
-          product.seller.name,
-        image: product.image,
-        description:
-          product.description,
-        stock: product.stock,
-      })
-    );
-
+ const products = categoryData.products.map(
+  (product) =>
+    toProductDTO({
+      ...product,
+      categoryRef: {
+        name: categoryData.name,
+      },
+    })
+);
   return (
     <main>
       <Navbar />

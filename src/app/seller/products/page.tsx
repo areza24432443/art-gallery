@@ -12,32 +12,19 @@ import {
 } from "@/context/AuthContext";
 
 import SellerProductCard from "@/components/seller/SellerProductCard";
+import type {
+  SellerProduct,
+} from "@/types/seller-product";
 
-type SellerProduct = {
-  id: number;
-  name: string;
-  price: number;
-  image: string;
-  description: string;
-  stock: number;
+import {
+  isApiResponse,
+  isMessageData,
+} from "@/validations/api-response.guard";
 
-  seller: {
-    id: number;
-    name: string;
-    email?: string;
-  };
+import {
+  isSellerProductArray,
+} from "@/validations/seller-product.guard";
 
-  categoryRef: {
-    id: number;
-    name: string;
-
-    department: {
-      id: number;
-      name: string;
-      slug: string;
-    };
-  };
-};
 
 export default function SellerProductsPage() {
   const {
@@ -87,17 +74,27 @@ export default function SellerProductsPage() {
               }
             );
 
-          const data =
-            await response.json();
+         const result: unknown =
+  await response.json().catch(() => null);
 
-          if (!response.ok) {
-            throw new Error(
-              data.message ||
-                "Failed to load products"
-            );
-          }
+if (
+  !isApiResponse(
+    result,
+    isSellerProductArray
+  )
+) {
+  throw new Error("Invalid API response");
+}
 
-          setProducts(data);
+if (!result.success) {
+  throw new Error(result.error.message);
+}
+
+if (!response.ok) {
+  throw new Error("Failed to load products");
+}
+
+setProducts(result.data);
         } catch (error) {
           console.error(
             "LOAD SELLER PRODUCTS ERROR:",
@@ -142,16 +139,25 @@ export default function SellerProductsPage() {
             }
           );
 
-        const data =
-          await response.json();
+      const result: unknown =
+  await response.json().catch(() => null);
 
-        if (!response.ok) {
-          throw new Error(
-            data.message ||
-              "Failed to delete product"
-          );
-        }
+if (
+  !isApiResponse(
+    result,
+    isMessageData
+  )
+) {
+  throw new Error("Invalid API response");
+}
 
+if (!result.success) {
+  throw new Error(result.error.message);
+}
+
+if (!response.ok) {
+  throw new Error("Failed to delete product");
+}
         setProducts(
           (
             currentProducts

@@ -25,8 +25,7 @@ export async function getAllProducts() {
         select: {
           id: true,
           name: true,
-          email: true,
-        },
+                  },
       },
 
       categoryRef: {
@@ -97,7 +96,6 @@ export async function getProductById(
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
 
@@ -180,21 +178,10 @@ export async function updateProduct(
   sellerId: number,
   input: UpdateProductInput
 ) {
-  const existingProduct =
-    await prisma.product.findFirst({
-      where: {
-        id: productId,
-        sellerId,
-      },
-    });
-
-  if (!existingProduct) {
-    return null;
-  }
-
   return prisma.product.update({
     where: {
       id: productId,
+      sellerId,
     },
 
     data: {
@@ -234,21 +221,10 @@ export async function deleteProduct(
   productId: number,
   sellerId: number
 ) {
-  const existingProduct =
-    await prisma.product.findFirst({
-      where: {
-        id: productId,
-        sellerId,
-      },
-    });
-
-  if (!existingProduct) {
-    return null;
-  }
-
   return prisma.product.delete({
     where: {
       id: productId,
+      sellerId,
     },
   });
 }

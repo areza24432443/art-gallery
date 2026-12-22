@@ -6,7 +6,7 @@ import WishlistButton from "@/components/WishlistButton";
 
 import { prisma } from "@/lib/prisma";
 
-import type { Product } from "@/types/product";
+import { toProductDTO } from "@/mappers/product.mapper";
 
 export const instant = false;
 
@@ -55,31 +55,7 @@ export default async function ProductDetailsPage({
     notFound();
   }
 
-  const product: Product = {
-    id: databaseProduct.id,
-
-    name:
-      databaseProduct.name,
-
-    price:
-      databaseProduct.price,
-
-    category:
-      databaseProduct
-        .categoryRef.name,
-
-    artist:
-      databaseProduct.seller.name,
-
-    image:
-      databaseProduct.image,
-
-    description:
-      databaseProduct.description,
-
-    stock:
-      databaseProduct.stock,
-  };
+  const product = toProductDTO(databaseProduct);
 
   return (
     <main>
