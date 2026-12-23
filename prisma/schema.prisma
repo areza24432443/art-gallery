@@ -27,19 +27,20 @@ enum OrderStatus {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String
-  email     String   @unique
-  role      UserRole @default(CUSTOMER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String?
+  role         UserRole @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   sellerProfile  SellerProfile?
   sellerRequests SellerRequest[]
   products       Product[]
   orders         Order[]
+  sessions Session[]
 }
-
 model SellerProfile {
   id          Int      @id @default(autoincrement())
   storeName   String
@@ -141,4 +142,23 @@ department   Department @relation(fields: [departmentId], references: [id], onDe
   products Product[]
 
   @@unique([departmentId, slug])
+}
+model Session {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

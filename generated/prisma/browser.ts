@@ -57,3 +57,13 @@ export type Department = Prisma.DepartmentModel
  * 
  */
 export type Category = Prisma.CategoryModel
+/**
+ * Model Session
+ * 
+ */
+export type Session = Prisma.SessionModel
+/**
+ * Model RateLimit
+ * 
+ */
+export type RateLimit = Prisma.RateLimitModel

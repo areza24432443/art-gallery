@@ -1,66 +1,60 @@
 "use client";
 
-import {
-  useState,
-} from "react";
-
-import {
-  useRouter,
-} from "next/navigation";
-
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
-
-import {
-  useAuth,
-} from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
-  const router =
-    useRouter();
+  const router = useRouter();
 
   const {
     login,
+    isLoading: authLoading,
   } = useAuth();
 
-  const [
-    email,
-    setEmail,
-  ] = useState("");
+  const [email, setEmail] =
+    useState("");
 
-  const [
-    error,
-    setError,
-  ] = useState("");
+  const [password, setPassword] =
+    useState("");
 
-  const [
-    isLoading,
-    setIsLoading,
-  ] = useState(false);
+  const [error, setError] =
+    useState("");
+
+  const [isLoading, setIsLoading] =
+    useState(false);
 
   const handleSubmit = async (
-    event:
-      React.FormEvent<HTMLFormElement>
+    event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
+
+    if (isLoading || authLoading) return;
 
     setIsLoading(true);
     setError("");
 
-    const success =
-      await login(email);
+    try {
+     const result = await login(
+  email,
+  password
+);
 
-    if (!success) {
-      setError(
-        "User not found."
-      );
+if (!result.success) {
+  setError(result.message);
+  return;
+}
 
+      setPassword("");
+
+      router.push("/");
+      router.refresh();
+
+    } finally {
       setIsLoading(false);
-
-      return;
     }
-
-    router.push("/");
-    router.refresh();
   };
 
   return (
@@ -73,49 +67,66 @@ export default function LoginPage() {
         </h1>
 
         <p className="text-gray-600 mt-3">
-          Enter the email of a
-          test account.
+          Sign in to your Artora account.
         </p>
 
         <form
-          onSubmit={
-            handleSubmit
-          }
+          onSubmit={handleSubmit}
           className="mt-10 space-y-5"
         >
           <div>
-            <label className="block mb-2">
+            <label
+              htmlFor="email"
+              className="block mb-2"
+            >
               Email
             </label>
 
             <input
+              id="email"
               type="email"
               value={email}
-              onChange={(
-                event
-              ) =>
-                setEmail(
-                  event.target
-                    .value
-                )
+              onChange={(event) =>
+                setEmail(event.target.value)
               }
-              placeholder="seller@test.com"
+              placeholder="Your email"
+              autoComplete="email"
+              className="border rounded-lg w-full px-4 py-3"
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="password"
+              className="block mb-2"
+            >
+              Password
+            </label>
+
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(event) =>
+                setPassword(event.target.value)
+              }
+              placeholder="Your password"
+              autoComplete="current-password"
               className="border rounded-lg w-full px-4 py-3"
               required
             />
           </div>
 
           {error && (
-            <p className="text-red-600">
+            <p role="alert" className="text-red-600">
               {error}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={
-              isLoading
-            }
+            disabled={isLoading || authLoading}
             className="w-full bg-black text-white rounded-lg p-4 disabled:opacity-50"
           >
             {isLoading
@@ -123,28 +134,16 @@ export default function LoginPage() {
               : "Login"}
           </button>
         </form>
+        <p className="mt-6 text-center text-gray-600">
+  Don't have an account?{" "}
 
-        <div className="border-t mt-10 pt-6 text-sm text-gray-500 space-y-2">
-          <p>
-            Test Customer:
-            customer@test.com
-          </p>
-
-          <p>
-            Seller 1:
-            seller@test.com
-          </p>
-
-          <p>
-            Seller 2:
-            seller2@test.com
-          </p>
-
-          <p>
-            Admin:
-            admin@test.com
-          </p>
-        </div>
+  <Link
+    href="/register"
+    className="font-semibold underline"
+  >
+    Create Account
+  </Link>
+</p>
       </section>
     </main>
   );

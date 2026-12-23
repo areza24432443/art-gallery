@@ -6,33 +6,36 @@ const connectionString =
   process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error(
-    "DATABASE_URL is not defined"
-  );
+  throw new Error("DATABASE_URL is not defined");
 }
 
-const adapter =
-  new PrismaPg({
-    connectionString,
+const adapter = new PrismaPg({
+  connectionString,
+});
+
+function createPrismaClient() {
+  return new PrismaClient({
+    adapter,
+
+    omit: {
+      user: {
+        passwordHash: true,
+      },
+    },
   });
+}
 
 const globalForPrisma =
   globalThis as unknown as {
     prisma:
-      | PrismaClient
+      | ReturnType<typeof createPrismaClient>
       | undefined;
   };
 
 export const prisma =
   globalForPrisma.prisma ??
-  new PrismaClient({
-    adapter,
-  });
+  createPrismaClient();
 
-if (
-  process.env.NODE_ENV !==
-  "production"
-) {
-  globalForPrisma.prisma =
-    prisma;
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
 }

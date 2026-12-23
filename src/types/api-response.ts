@@ -6,6 +6,7 @@ export const API_ERROR_CODES = [
   "VALIDATION_ERROR",
   "INTERNAL_ERROR",
   "CONFLICT",
+  "TOO_MANY_REQUESTS",
 ] as const;
 
 export type ApiErrorCode =

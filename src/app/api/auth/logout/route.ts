@@ -1,14 +1,32 @@
 import { NextResponse } from "next/server";
 
+import { deleteSession } from "@/lib/session";
+
 import {
-  deleteSession,
-} from "@/lib/session";
+  apiSuccess,
+  apiFailure,
+} from "@/lib/api-response";
 
 export async function POST() {
-  await deleteSession();
+  try {
+    await deleteSession();
 
-  return NextResponse.json({
-    message:
-      "Logged out successfully",
-  });
+    return NextResponse.json(
+      apiSuccess({
+        message: "Logged out successfully",
+      }),
+      { status: 200 }
+    );
+
+  } catch {
+    console.error("LOGOUT ERROR");
+
+    return NextResponse.json(
+      apiFailure(
+        "INTERNAL_ERROR",
+        "Could not log out"
+      ),
+      { status: 500 }
+    );
+  }
 }

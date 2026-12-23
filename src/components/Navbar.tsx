@@ -92,12 +92,24 @@ export default function Navbar() {
                 {user.name}
               </span>
 
-              <button
-                onClick={logout}
-                className="border px-3 py-1 rounded-lg"
-              >
-                Logout
-              </button>
+       <button
+  onClick={async () => {
+    const success = await logout();
+
+    if (!success) {
+      window.alert(
+        "Could not log out. Please try again."
+      );
+
+      return;
+    }
+
+    window.location.replace("/");
+  }}
+  className="border px-3 py-1 rounded-lg"
+>
+  Logout
+</button>
             </div>
           ) : (
             <Link href="/login">

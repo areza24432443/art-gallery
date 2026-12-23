@@ -1,37 +1,22 @@
 import { NextResponse } from "next/server";
-
-import { prisma } from "@/lib/prisma";
+import { apiFailure } from "@/lib/api-response";
 
 export async function GET() {
-  const users =
-    await prisma.user.findMany();
-
   return NextResponse.json(
-    users
+    apiFailure(
+      "FORBIDDEN",
+      "User access is disabled"
+    ),
+    { status: 403 }
   );
 }
 
-export async function POST(
-  request: Request
-) {
-  const body =
-    await request.json();
-
-  const user =
-    await prisma.user.create({
-      data: {
-        name: body.name,
-        email: body.email,
-        role:
-          body.role ??
-          "customer",
-      },
-    });
-
+export async function POST() {
   return NextResponse.json(
-    user,
-    {
-      status: 201,
-    }
+    apiFailure(
+      "FORBIDDEN",
+      "User registration is disabled"
+    ),
+    { status: 403 }
   );
 }

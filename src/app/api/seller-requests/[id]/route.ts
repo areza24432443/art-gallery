@@ -62,16 +62,12 @@ export async function PATCH(
       );
     }
 
-    const sellerRequest =
-      await prisma.sellerRequest.findUnique({
-        where: {
-          id: requestId,
-        },
-
-        include: {
-          user: true,
-        },
-      });
+   const sellerRequest =
+  await prisma.sellerRequest.findUnique({
+    where: {
+      id: requestId,
+    },
+  });
 
     if (!sellerRequest) {
       return NextResponse.json(
@@ -149,19 +145,23 @@ export async function PATCH(
               },
             });
 
-          const updatedUser =
-            await tx.user.update({
-              where: {
-                id:
-                  sellerRequest.userId,
-              },
+         const updatedUser =
+  await tx.user.update({
+    where: {
+      id: sellerRequest.userId,
+    },
 
-              data: {
-                role:
-                  "SELLER",
-              },
-            });
+    data: {
+      role: "SELLER",
+    },
 
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+    },
+  });
           const sellerProfile =
             await tx.sellerProfile.upsert({
               where: {
