@@ -1,248 +1,281 @@
+
 import "dotenv/config";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 
-
-type SeedCategory = {
-  name: string;
-  slug: string;
-  image?: string;
-};
-
 type SeedDepartment = {
   name: string;
   slug: string;
   description: string;
-  image: string;
-  categories: SeedCategory[];
+  categories: [string, string][];
 };
-const connectionString =
-  process.env.DATABASE_URL;
+
+const departments: SeedDepartment[] = [
+  {
+    name: "Painting",
+    slug: "painting",
+    description: "Discover original paintings from independent artists.",
+    categories: [
+      ["Oil Painting", "oil-painting"],
+      ["Acrylic Painting", "acrylic-painting"],
+      ["Watercolor", "watercolor"],
+      ["Abstract Painting", "abstract-painting"],
+      ["Portrait Painting", "portrait-painting"],
+      ["Landscape Painting", "landscape-painting"],
+      ["Digital Painting", "digital-painting"],
+      ["Mixed Media", "mixed-media"],
+    ],
+  },
+  {
+    name: "Sculpture",
+    slug: "sculpture",
+    description: "Explore original sculptures and three-dimensional artworks.",
+    categories: [
+      ["Bronze Sculpture", "bronze-sculpture"],
+      ["Stone Sculpture", "stone-sculpture"],
+      ["Wood Sculpture", "wood-sculpture"],
+      ["Metal Sculpture", "metal-sculpture"],
+      ["Clay Sculpture", "clay-sculpture"],
+      ["Abstract Sculpture", "abstract-sculpture"],
+      ["Figurative Sculpture", "figurative-sculpture"],
+      ["Garden Sculpture", "garden-sculpture"],
+    ],
+  },
+  {
+    name: "Photography",
+    slug: "photography",
+    description: "Discover creative and artistic photography.",
+    categories: [
+      ["Nature Photography", "nature-photography"],
+      ["Portrait Photography", "portrait-photography"],
+      ["Street Photography", "street-photography"],
+      ["Architectural Photography", "architectural-photography"],
+      ["Black and White", "black-and-white"],
+      ["Wildlife Photography", "wildlife-photography"],
+      ["Abstract Photography", "abstract-photography"],
+      ["Fine Art Photography", "fine-art-photography"],
+    ],
+  },
+  {
+    name: "Handmade Crafts",
+    slug: "handmade-crafts",
+    description: "Unique handcrafted products from independent artists.",
+    categories: [
+      ["Pottery & Ceramics", "pottery-ceramics"],
+      ["Handmade Jewelry", "handmade-jewelry"],
+      ["Woodcraft", "woodcraft"],
+      ["Glass Art", "glass-art"],
+      ["Leather Crafts", "leather-crafts"],
+      ["Textile Art", "textile-art"],
+      ["Mosaic Art", "mosaic-art"],
+      ["Traditional Crafts", "traditional-crafts"],
+    ],
+  },
+  {
+    name: "Digital Art",
+    slug: "digital-art",
+    description: "Explore artworks created using digital technologies.",
+    categories: [
+      ["Digital Illustration", "digital-illustration"],
+      ["3D Art", "3d-art"],
+      ["Concept Art", "concept-art"],
+      ["Vector Art", "vector-art"],
+      ["Pixel Art", "pixel-art"],
+      ["Photo Manipulation", "photo-manipulation"],
+      ["Generative Art", "generative-art"],
+      ["Digital Prints", "digital-prints"],
+    ],
+  },
+  {
+    name: "Decorative Arts",
+    slug: "decorative-arts",
+    description: "Artistic objects for homes and creative spaces.",
+    categories: [
+      ["Wall Art", "wall-art"],
+      ["Decorative Vases", "decorative-vases"],
+      ["Calligraphy", "calligraphy"],
+      ["Decorative Mirrors", "decorative-mirrors"],
+      ["Artistic Lighting", "artistic-lighting"],
+      ["Artistic Furniture", "artistic-furniture"],
+      ["Decorative Objects", "decorative-objects"],
+      ["Home Accessories", "home-accessories"],
+    ],
+  },
+];
+
+const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error(
-    "DATABASE_URL is not defined"
-  );
+  throw new Error("DATABASE_URL is not defined");
 }
 
-const adapter =
-  new PrismaPg({
-    connectionString,
-  });
+const adapter = new PrismaPg({ connectionString });
 
-const prisma =
-  new PrismaClient({
-    adapter,
-  });
+const prisma = new PrismaClient({ adapter });
+
+const apply = process.argv.includes("--apply");
+const pruneUnused = process.argv.includes("--prune-unused");
+
+const departmentSlugs = departments.map(
+  (department) => department.slug
+);
+
+const categoryKeys = new Set(
+  departments.flatMap((department) =>
+    department.categories.map(
+      ([, slug]) => `${department.slug}/${slug}`
+    )
+  )
+);
 
 async function main() {
-  const departments: SeedDepartment[] = [
-    {
-      name: "Art",
-      slug: "art",
-      description:
-        "Paintings, sculptures, calligraphy and original artworks.",
-      image:
-        "/departments/art.jpg",
-      categories: [
-        {
-          name: "Painting",
-          slug: "painting",
-          image:
-            "/categories/painting.jpg",
-        },
-        {
-          name: "Sculpture",
-          slug: "sculpture",
-          image:
-            "/categories/sculpture.jpg",
-        },
-        {
-          name: "Calligraphy",
-          slug: "calligraphy",
-          image:
-            "/categories/calligraphy.jpg",
-        },
-        {
-          name: "Photography",
-          slug: "photography",
-          image:
-            "/categories/photography.jpg",
-        },
-      ],
-    },
+  console.log("Planned departments:", departments.length);
+  console.log("Planned categories:", categoryKeys.size);
 
-    {
-      name: "Fashion",
-      slug: "fashion",
-      description:
-        "Clothing, shoes and accessories.",
-      image:
-        "/departments/fashion.jpg",
-      categories: [
-        {
-          name: "Women",
-          slug: "women",
-        },
-        {
-          name: "Men",
-          slug: "men",
-        },
-        {
-          name: "Shoes",
-          slug: "shoes",
-        },
-        {
-          name: "Accessories",
-          slug: "accessories",
-        },
-      ],
-    },
-
-    {
-      name: "Home & Living",
-      slug: "home-living",
-      description:
-        "Furniture, decoration, kitchen and lifestyle products.",
-      image:
-        "/departments/home-living.jpg",
-      categories: [
-        {
-          name: "Furniture",
-          slug: "furniture",
-        },
-        {
-          name: "Decoration",
-          slug: "decoration",
-        },
-        {
-          name: "Kitchen",
-          slug: "kitchen",
-        },
-        {
-          name: "Lighting",
-          slug: "lighting",
-        },
-      ],
-    },
-
-    {
-      name: "Handmade",
-      slug: "handmade",
-      description:
-        "Unique handmade products created by independent makers.",
-      image:
-        "/departments/handmade.jpg",
-      categories: [
-        {
-          name: "Crafts",
-          slug: "crafts",
-        },
-        {
-          name: "Ceramics",
-          slug: "ceramics",
-        },
-        {
-          name: "Textile",
-          slug: "textile",
-        },
-      ],
-    },
-
-    {
-      name: "Jewelry",
-      slug: "jewelry",
-      description:
-        "Jewelry and accessories.",
-      image:
-        "/departments/jewelry.jpg",
-      categories: [
-        {
-          name: "Necklaces",
-          slug: "necklaces",
-        },
-        {
-          name: "Rings",
-          slug: "rings",
-        },
-        {
-          name: "Bracelets",
-          slug: "bracelets",
-        },
-      ],
-    },
-  ];
-
-  for (const department of departments) {
-    const createdDepartment =
-      await prisma.department.upsert({
-        where: {
-          slug: department.slug,
-        },
-
-        update: {
-          name: department.name,
-          description:
-            department.description,
-          image:
-            department.image,
-        },
-
-        create: {
-          name: department.name,
-          slug: department.slug,
-          description:
-            department.description,
-          image:
-            department.image,
-        },
-      });
-
-    for (
-      const category
-      of department.categories
-    ) {
-      await prisma.category.upsert({
-        where: {
-          departmentId_slug: {
-            departmentId:
-              createdDepartment.id,
-            slug:
-              category.slug,
+  const existingCategories =
+    await prisma.category.findMany({
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        department: {
+          select: {
+            slug: true,
           },
         },
-
-        update: {
-          name:
-            category.name,
-          image:
-            category.image ?? null,
+        _count: {
+          select: {
+            products: true,
+          },
         },
+      },
+    });
 
-        create: {
-          name:
-            category.name,
-          slug:
-            category.slug,
-          image:
-            category.image ?? null,
-          departmentId:
-            createdDepartment.id,
-        },
-      });
-    }
+  const legacyCategories = existingCategories.filter(
+    (category) =>
+      !categoryKeys.has(
+        `${category.department.slug}/${category.slug}`
+      )
+  );
+
+  console.table(
+    legacyCategories.map((category) => ({
+      category: category.name,
+      department: category.department.slug,
+      products: category._count.products,
+    }))
+  );
+
+  if (!apply) {
+    console.log("Dry run: No database changes made.");
+    console.log("Cleanup requested:", pruneUnused);
+    return;
   }
 
-  console.log(
-    "Departments and categories created successfully."
+  await prisma.$transaction(
+    async (tx) => {
+      for (const department of departments) {
+        const savedDepartment =
+          await tx.department.upsert({
+            where: {
+              slug: department.slug,
+            },
+            update: {
+  image: `/departments/${department.slug}.jpg`,
+},
+            create: {
+              name: department.name,
+              slug: department.slug,
+              description: department.description,
+              image: `/departments/${department.slug}.jpg`,
+            },
+          });
+
+        for (const [name, slug] of department.categories) {
+          await tx.category.upsert({
+  where: {
+    departmentId_slug: {
+      departmentId: savedDepartment.id,
+      slug,
+    },
+  },
+
+  update: {
+    image: `/categories/${slug}.jpg`,
+  },
+
+  create: {
+    name,
+    slug,
+    image: `/categories/${slug}.jpg`,
+    departmentId: savedDepartment.id,
+  },
+});
+        }
+      }
+
+      if (pruneUnused) {
+        const removedCategories =
+          await tx.category.deleteMany({
+            where: {
+              id: {
+                in: legacyCategories.map(
+                  (category) => category.id
+                ),
+              },
+              products: {
+                none: {},
+              },
+            },
+          });
+
+        const removedDepartments =
+          await tx.department.deleteMany({
+            where: {
+              slug: {
+                notIn: departmentSlugs,
+              },
+              categories: {
+                none: {},
+              },
+            },
+          });
+
+        console.log(
+          "Removed unused categories:",
+          removedCategories.count
+        );
+
+        console.log(
+          "Removed unused departments:",
+          removedDepartments.count
+        );
+      }
+    },
+    {
+      maxWait: 10000,
+      timeout: 120000,
+    }
   );
+
+  console.log(
+    "Total departments:",
+    await prisma.department.count()
+  );
+
+  console.log(
+    "Total categories:",
+    await prisma.category.count()
+  );
+
+  console.log("Seed completed successfully.");
 }
 
 main()
   .catch((error) => {
     console.error(error);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();
