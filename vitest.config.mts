@@ -16,7 +16,7 @@ export default defineConfig({
 
     include: ["tests/**/*.test.ts"],
 
-   coverage: {
+  coverage: {
   provider: "v8",
 
   include: [
@@ -24,6 +24,9 @@ export default defineConfig({
     "src/reducers/cart.reducer.ts",
     "src/lib/api-response.ts",
     "src/validations/api-response.guard.ts",
+    "src/services/product.service.ts",
+    "src/app/api/products/route.ts",
+    "src/app/api/products/*/route.ts",
   ],
 
   reporter: ["text", "html"],
