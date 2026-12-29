@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-
-import {
-  useRouter,
-} from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/context/AuthContext";
 
@@ -15,25 +12,32 @@ export default function AdminLayout({
 }) {
   const router = useRouter();
 
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login");
+    if (isLoading) {
       return;
     }
 
-    if (
-      user.role !== "admin"
-    ) {
-      router.push("/");
+    if (!user) {
+      router.replace("/login");
+      return;
     }
-  }, [user, router]);
 
-  if (
-    !user ||
-    user.role !== "admin"
-  ) {
+    if (user.role !== "admin") {
+      router.replace("/");
+    }
+  }, [user, isLoading, router]);
+
+  if (isLoading) {
+    return (
+      <div className="p-10">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (!user || user.role !== "admin") {
     return (
       <div className="p-10">
         Checking access...
