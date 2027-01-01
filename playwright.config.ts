@@ -67,12 +67,12 @@ export default defineConfig({
 
     timeout: 120000,
 
-    env: {
-      NODE_ENV: "development",
-      DATABASE_URL: testUrl,
-      DATABASE_URL_POOLED: testUrl,
-      AUTH_SECRET: randomBytes(32).toString("hex"),
-         },
+   env: {
+  NODE_ENV: "development",
+  DATABASE_URL: testUrl,
+  DATABASE_URL_POOLED: testUrl,
+  AUTH_SECRET: randomBytes(32).toString("hex"),
+},
   },
 
 });

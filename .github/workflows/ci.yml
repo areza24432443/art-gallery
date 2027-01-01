@@ -1,0 +1,48 @@
+name: Artora CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop/v2
+
+  pull_request:
+    branches:
+      - main
+      - develop/v2
+
+permissions:
+  contents: read
+
+jobs:
+  quality-check:
+    name: TypeScript and Unit Tests
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    env:
+      DATABASE_URL: postgresql://artora_test:artora_test_local@127.0.0.1:5433/artora_test
+      DATABASE_URL_POOLED: postgresql://artora_test:artora_test_local@127.0.0.1:5433/artora_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Run unit tests and coverage
+        run: npm run test:coverage
