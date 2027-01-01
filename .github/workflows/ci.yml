@@ -176,3 +176,42 @@ jobs:
           path: playwright-report/
           retention-days: 7
           if-no-files-found: warn
+
+  quality-gate:
+    name: Artora Quality Gate
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - quality-check
+      - integration-tests
+      - e2e-tests
+
+    if: ${{ always() }}
+
+    steps:
+      - name: Verify all quality checks
+        env:
+          QUALITY_RESULT: ${{ needs.quality-check.result }}
+          INTEGRATION_RESULT: ${{ needs.integration-tests.result }}
+          E2E_RESULT: ${{ needs.e2e-tests.result }}
+
+        run: |
+          echo "Quality Checks: $QUALITY_RESULT"
+          echo "Integration and Build: $INTEGRATION_RESULT"
+          echo "E2E Tests: $E2E_RESULT"
+
+          if [ "$QUALITY_RESULT" = "success" ] && \
+             [ "$INTEGRATION_RESULT" = "success" ] && \
+             [ "$E2E_RESULT" = "success" ]; then
+
+            echo "All quality checks passed."
+            exit 0
+
+          else
+
+            echo "Quality gate failed."
+            exit 1
+
+          fi
