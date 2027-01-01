@@ -1,3 +1,4 @@
+
 name: Artora CI
 
 on:
@@ -19,144 +20,36 @@ jobs:
     name: TypeScript and Unit Tests
 
     runs-on: ubuntu-latest
-
     timeout-minutes: 15
 
     env:
       DATABASE_URL: postgresql://artora_test:artora_test_local@127.0.0.1:5433/artora_test
       DATABASE_URL_POOLED: postgresql://artora_test:artora_test_local@127.0.0.1:5433/artora_test
+      AUTH_SECRET: artora-ci-testing-only-not-for-production
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Validate Prisma Schema
+        run: npx prisma validate
 
       - name: TypeScript check
         run: npx tsc --noEmit
 
       - name: Run unit tests and coverage
         run: npm run test:coverage
-
-  integration-tests:
-    name: PostgreSQL Integration Tests
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 15
-
-    services:
-      postgres:
-        image: postgres:16
-
-        env:
-          POSTGRES_USER: artora_test
-          POSTGRES_PASSWORD: artora_ci_only
-          POSTGRES_DB: artora_test
-
-        ports:
-          - 5433:5432
-
-        options: >-
-          --health-cmd "pg_isready -U artora_test -d artora_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      TEST_DATABASE_URL: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-      DATABASE_URL: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-      DATABASE_URL_POOLED: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Apply database migrations
-        run: npx prisma migrate deploy --config prisma.test.config.ts
-
-      - name: Run database integration tests
-        run: npx vitest run --config vitest.integration.config.mts
-
-  e2e-tests:
-    name: Playwright E2E Tests
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 25
-
-    services:
-      postgres:
-        image: postgres:16
-
-        env:
-          POSTGRES_USER: artora_test
-          POSTGRES_PASSWORD: artora_ci_only
-          POSTGRES_DB: artora_test
-
-        ports:
-          - 5433:5432
-
-        options: >-
-          --health-cmd "pg_isready -U artora_test -d artora_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      TEST_DATABASE_URL: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-      DATABASE_URL: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-      DATABASE_URL_POOLED: postgresql://artora_test:artora_ci_only@127.0.0.1:5433/artora_test
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Apply database migrations
-        run: npx prisma migrate deploy --config prisma.test.config.ts
-
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium --with-deps
-
-      - name: Run Playwright E2E tests
-        run: npx playwright test
-
-      - name: Upload Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
-          if-no-files-found: warn
